@@ -62,5 +62,6 @@ Final verification completed on 15 Dec 2026:
 - Temporary browser/Postman regression rows are removed. The local PostgreSQL database retains the three seeded users, the original seed exam, and the clearly titled `Examiner Activity Count Demo` with its one submitted attempt/result and five activity records (exactly three Copy and two Paste) for repeatable demonstration.
 - Final database check after cleanup: 3 users, 2 exams, 1 attempt, and 5 activity records; the retained demo attempt has exactly Copy=3 and Paste=2.
 - Final screenshots were captured from the running Chromium app after cleanup; the analytics capture shows 5 events, 2 exams, and 1 published result, matching the persisted demo database.
+- Fixed-deadline regression additionally checked start and restore server-time anchors, the duration cap against scheduled end, the visible local fixed-submission timestamp, timer warnings at 10/5/1 minutes using a controlled monotonic browser clock, refresh recovery with the device clock shifted one hour, and browser-closed automatic finalization.
 
 Run `npm run test:e2e` from `frontend/` with the API and Vite server running to replay the browser workflow. The test uses the three seeded local roles and creates temporary exams in the configured development database.

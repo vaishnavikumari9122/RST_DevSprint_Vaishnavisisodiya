@@ -18,8 +18,8 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 | PUT | `/api/exams/{id}/publish` | Exam owner or Administrator | Publish exam |
 | PUT | `/api/exams/{id}/results/publish` | Exam owner or Administrator | Publish results to students |
 | GET | `/api/student/exams` | Student | Assigned exams and attempts |
-| POST | `/api/exams/{id}/start` | Assigned Student | Start/restore within schedule |
-| GET | `/api/attempts/{id}` | Attempt owner | Restore saved answers and safe question data |
+| POST | `/api/exams/{id}/start` | Assigned Student | Start/restore within schedule; returns persisted `deadlineUtc` and authoritative `serverUtc` |
+| GET | `/api/attempts/{id}` | Attempt owner | Restore saved answers, safe question data and a fresh `serverUtc` clock anchor |
 | PUT | `/api/attempts/{id}/answers/{questionId}` | Attempt owner | Save one MCQ choice |
 | POST | `/api/attempts/{id}/submit` | Attempt owner | Finalize and evaluate |
 | GET | `/api/results` | Signed in | Own, managed, or all results by role |

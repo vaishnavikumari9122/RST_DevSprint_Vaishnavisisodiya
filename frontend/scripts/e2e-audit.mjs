@@ -59,6 +59,8 @@ async function createExam(title, durationMinutes, studentId, examinerToken) {
   const question = JSON.parse(questions.text).find(q => q.subjectId === subject.id)
   assert.ok(question, 'seeded subject has a question')
   await page.getByRole('button', { name: 'Exams' }).click()
+  await page.getByText('Start (local)', { exact: true }).waitFor()
+  await page.getByText('Fixed submission time (local)', { exact: true }).waitFor()
   await page.getByPlaceholder('Exam title').fill(title)
   await page.getByPlaceholder('Description').fill('Browser workflow verification')
   await page.locator('input[type="datetime-local"]').nth(0).fill(await localInput(-2))
@@ -148,8 +150,12 @@ try {
   const startResponse = await startResponsePromise
   assert.equal(startResponse.status(), 200, 'assigned student can start published exam')
   const attempt = await startResponse.json()
+  assert.ok(attempt.serverUtc, 'attempt start includes an authoritative server-time anchor')
+  const expectedDeadline = Math.min(Date.parse(exam.endsUtc), Date.parse(attempt.serverUtc) + 15 * 60_000)
+  assert.ok(Math.abs(Date.parse(attempt.deadlineUtc) - expectedDeadline) < 2000, 'late entry receives only the time remaining, capped by its individual duration')
   assert.equal(JSON.stringify(attempt).toLowerCase().includes('"correct"'), false, 'attempt payload does not expose correct-answer field')
   await page.getByText('LIVE ATTEMPT').waitFor()
+  await page.getByText(/Fixed submission time \(your local time\):/).waitFor()
   await page.locator('.option').first().click()
   const activityResponsePromise = page.waitForResponse(response => response.url().includes(`/attempts/${attempt.id}/activity`) && response.request().method() === 'POST')
   await page.evaluate(() => document.dispatchEvent(new Event('copy', { bubbles: true })))
@@ -160,6 +166,28 @@ try {
   await page.reload()
   await page.getByText('LIVE ATTEMPT').waitFor()
   await page.getByRole('button', { name: /Q1.*Answered/ }).waitFor()
+  await page.addInitScript(() => {
+    const realNow = Date.now.bind(Date)
+    window.__examRealNow = realNow
+    Date.now = () => realNow() + 60 * 60 * 1000
+  })
+  await page.reload()
+  await page.getByText('LIVE ATTEMPT').waitFor()
+  assert.match(await page.locator('.timer').innerText(), /14:\d\d|15:00/, 'refresh recovers the server deadline despite a device clock one hour ahead')
+  await page.addInitScript(() => { if (window.__examRealNow) Date.now = window.__examRealNow })
+  await page.evaluate(() => { if (window.__examRealNow) Date.now = window.__examRealNow })
+  await page.evaluate(() => {
+    const realPerformanceNow = performance.now.bind(performance)
+    let monotonicNow = realPerformanceNow()
+    Object.defineProperty(performance, 'now', { configurable: true, value: () => monotonicNow })
+    window.__advanceExamTimer = (milliseconds) => { monotonicNow += milliseconds }
+    window.__restoreExamPerformance = () => { Object.defineProperty(performance, 'now', { configurable: true, value: realPerformanceNow }) }
+  })
+  for (const [minutes, warning] of [[5, /10 minutes remaining/], [5, /5 minutes remaining/], [4, /1 minute remaining/]]) {
+    await page.evaluate(ms => window.__advanceExamTimer(ms * 60_000), minutes)
+    await page.getByRole('status').filter({ hasText: warning }).waitFor()
+  }
+  await page.evaluate(() => window.__restoreExamPerformance())
   await page.screenshot({ path: '../docs/screenshots/student-attempt.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'student attempt fits a mobile viewport without horizontal overflow')
@@ -203,7 +231,11 @@ try {
   await page.getByText('Live examination monitor').waitFor()
   await page.getByLabel('Examination').selectOption({ label: normalTitle })
   await page.getByText('Connected', { exact: true }).waitFor()
+  const liveSnapshot = JSON.parse((await apiAs(examinerToken, `/monitoring/exams/${exam.id}`)).text)
+  assert.equal(liveSnapshot.students.find(item => item.studentEmail === studentEmail)?.status, 'Submitted', 'database snapshot reports the completed browser attempt')
   const monitorRow = page.locator('.monitor-row').filter({ hasText: studentEmail })
+  await monitorRow.waitFor()
+  await page.waitForTimeout(500)
   await monitorRow.getByText('Submitted', { exact: true }).waitFor()
   await monitorRow.getByText('1/1 · 100%').waitFor()
   await monitorRow.locator('.risk-badge').filter({ hasText: '15' }).waitFor()
@@ -241,7 +273,8 @@ try {
   const noDurationStart = await noDurationStartPromise
   assert.equal(noDurationStart.status(), 200, 'student can start exam without individual duration')
   const noDurationAttempt = await noDurationStart.json()
-  assert.ok(Math.abs(Date.parse(noDurationAttempt.deadlineUtc) - Date.parse(noDurationAssignment.endsUtc)) < 2000, 'scheduled exam end is the deadline when duration is optional')
+  assert.ok(noDurationAttempt.serverUtc, 'restore/start payload contains a server-time anchor')
+  assert.ok(Math.abs(Date.parse(noDurationAttempt.deadlineUtc) - Date.parse(noDurationAssignment.endsUtc)) < 2000, 'late student gets only the remaining fixed exam window when duration is optional')
   assert.equal((await apiAs(studentToken, `/attempts/${noDurationAttempt.id}/submit`, 'POST')).status, 200, 'no-duration attempt can be submitted normally')
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(examinerEmail, password)

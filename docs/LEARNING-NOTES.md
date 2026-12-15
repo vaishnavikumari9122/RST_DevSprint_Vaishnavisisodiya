@@ -120,8 +120,10 @@ A. Concurrent requests can race. The database provides the final guarantee even 
 2. The Axios request interceptor adds the bearer token to protected API calls.
 3. The first role controls which navigation items are displayed. Every write and sensitive read is still checked by API authorization.
 4. Students load their assignments, start or restore an attempt, and send each selected choice to the answer endpoint.
-5. The visible countdown uses the API's UTC deadline. The server worker independently finalizes the attempt.
-6. Browser event listeners post review signals while the attempt view is mounted.
+5. The API returns both `deadlineUtc` and `serverUtc`. React estimates elapsed server time from a monotonic `performance.now()` anchor, so changing the device's wall clock does not extend or jump the visible countdown. Refresh calls the restore API to get a fresh server-time anchor.
+6. The active attempt shows its fixed submission timestamp in the student's local timezone and one-time warnings as the countdown reaches 10, 5 and 1 minute.
+7. The server worker independently finalizes the attempt when the persisted deadline passes.
+8. Browser event listeners post review signals while the attempt view is mounted.
 
 ### Important syntax
 
