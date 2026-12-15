@@ -1,23 +1,1461 @@
 {
-  "info": { "name": "ExamSphere API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
-  "variable": [{"key":"baseUrl","value":"http://localhost:5080/api"},{"key":"token","value":""},{"key":"examId","value":"1"},{"key":"attemptId","value":""},{"key":"questionId","value":"1"}],
-  "item": [
-    {"name":"Authentication","item":[{"name":"Student login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"student@examsphere.local\",\"password\":\"ExamSphere123!\"}"},"url":"{{baseUrl}}/auth/login"},"event":[{"listen":"test","script":{"exec":["if(pm.response.code===200)pm.collectionVariables.set('token',pm.response.json().token);"]}}]}]},
-    {"name":"Users - admin role required","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/users"}},
-    {"name":"Subjects","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/subjects"}},
-    {"name":"Question bank","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/questions"}},
-    {"name":"Examinations","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/exams"}},
-    {"name":"Assigned examinations","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/student/exams"}},
-    {"name":"Start exam","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/exams/{{examId}}/start"},"event":[{"listen":"test","script":{"exec":["if(pm.response.code===200)pm.collectionVariables.set('attemptId',pm.response.json().id);"]}}]},
-    {"name":"Save answer","request":{"method":"PUT","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"choice\":\"A\"}"},"url":"{{baseUrl}}/attempts/{{attemptId}}/answers/{{questionId}}"}},
-    {"name":"Restore attempt","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/attempts/{{attemptId}}"}},
-    {"name":"Submit attempt","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/attempts/{{attemptId}}/submit"}},
-    {"name":"Results","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/results"}},
-    {"name":"Record activity","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"\"TabSwitch\""},"url":"{{baseUrl}}/attempts/{{attemptId}}/activity"}},
-    {"name":"Create user (admin)","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"newstudent@example.test\",\"password\":\"ChangeMe123!\",\"role\":\"Student\"}"},"url":"{{baseUrl}}/users"}},
-    {"name":"Create subject","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"name\":\"Mathematics\",\"description\":\"Algebra\"}"},"url":"{{baseUrl}}/subjects"}},
-    {"name":"Create question","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"subjectId\":1,\"text\":\"2 + 2 = ?\",\"a\":\"3\",\"b\":\"4\",\"c\":\"5\",\"d\":\"6\",\"correct\":\"B\",\"marks\":1,\"difficulty\":\"Easy\"}"},"url":"{{baseUrl}}/questions"}},
-    {"name":"Create exam","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"title\":\"Sample exam\",\"description\":\"Demo\",\"subjectId\":1,\"passingMarks\":1,\"startsUtc\":\"2026-12-15T08:00:00Z\",\"endsUtc\":\"2026-12-15T09:00:00Z\",\"durationMinutes\":30,\"questionIds\":[1],\"studentIds\":[\"replace-with-student-guid\"],\"isPublished\":true}"},"url":"{{baseUrl}}/exams"}},
-    {"name":"Dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/dashboard"}}
-  ]
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:5080/api"
+                     },
+                     {
+                         "key":  "studentToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "adminToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "examinerToken",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "studentId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "newUserId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "newUserEmail",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "subjectId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "disposableSubjectId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "questionId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "disposableQuestionId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "examId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "futureExamId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "attemptId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "timestamp",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "startsUtc",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "endsUtc",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "futureStartsUtc",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "futureEndsUtc",
+                         "value":  ""
+                     }
+                 ],
+    "info":  {
+                 "description":  "Ordered Postman scenarios covering successful modules, role denials, input validation, schedule enforcement, attempt finalization and published-result visibility.",
+                 "name":  "ExamSphere API verification suite",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"student@examsphere.local\",\"password\":\"ExamSphere123!\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/auth/login",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student login",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"studentToken\", pm.response.json().token);",
+                                                                   "pm.collectionVariables.set(\"studentId\", pm.response.json().user.id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"admin@examsphere.local\",\"password\":\"ExamSphere123!\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/auth/login",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Administrator login",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"adminToken\", pm.response.json().token);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"examiner@examsphere.local\",\"password\":\"ExamSphere123!\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/auth/login",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner login",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"examinerToken\", pm.response.json().token);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"student@examsphere.local\",\"password\":\"wrong-password\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/auth/login",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Invalid credentials are rejected",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 401 for invalid credentials\", () =\u003e pm.response.to.have.status(401));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/users",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot list users",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 403 for student role\", () =\u003e pm.response.to.have.status(403));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/questions",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot read question bank",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 403 for student role\", () =\u003e pm.response.to.have.status(403));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/exams",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot list examiner exams",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 403 for student role\", () =\u003e pm.response.to.have.status(403));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/dashboard",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot open management dashboard",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 403 for student role\", () =\u003e pm.response.to.have.status(403));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/users",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Administrator lists users",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"seed student exists\", () =\u003e pm.expect(pm.response.json().some(u =\u003e u.id === pm.collectionVariables.get(\"studentId\"))).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/users",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner lists student accounts only",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"examiner sees only students\", () =\u003e pm.expect(pm.response.json().every(u =\u003e u.role === \"Student\")).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"{{newUserEmail}}\",\"password\":\"ChangeMe123!\",\"role\":\"Student\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/users",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create user",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.collectionVariables.set(\"newUserEmail\", \"postman-\" + Date.now() + \"@example.test\");"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "prerequest"
+                                   },
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"newUserId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"email\":\"{{newUserEmail}}\",\"role\":\"Student\",\"active\":true}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/users/{{newUserId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Update user email and role",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/users/{{newUserId}}/deactivate",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Deactivate user",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 204\", () =\u003e pm.response.to.have.status(204));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/subjects",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Signed-in student lists subjects",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"name\":\"Postman QA Subject\",\"description\":\"Subject CRUD verification\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/subjects",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create subject",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"subjectId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"name\":\"Postman QA Subject\",\"description\":\"Updated by the collection\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/subjects/{{subjectId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Update subject",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"name\":\"Postman Delete Subject\",\"description\":\"Temporary subject for delete check\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/subjects",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create disposable subject",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"disposableSubjectId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "url":  "{{baseUrl}}/subjects/{{disposableSubjectId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Delete disposable subject",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 204\", () =\u003e pm.response.to.have.status(204));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"subjectId\":{{subjectId}},\"text\":\"Postman verification question\",\"a\":\"Option A\",\"b\":\"Option B\",\"c\":\"Option C\",\"d\":\"Option D\",\"correct\":\"B\",\"marks\":1,\"difficulty\":\"Easy\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/questions",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create MCQ with four options and difficulty",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"questionId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"subjectId\":{{subjectId}},\"text\":\"Updated Postman question\",\"a\":\"Option A\",\"b\":\"Option B\",\"c\":\"Option C\",\"d\":\"Option D\",\"correct\":\"B\",\"marks\":2,\"difficulty\":\"Hard\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/questions/{{questionId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Update MCQ and difficulty",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"subjectId\":1,\"text\":\"Disposable Postman question\",\"a\":\"A\",\"b\":\"B\",\"c\":\"C\",\"d\":\"D\",\"correct\":\"A\",\"marks\":1,\"difficulty\":\"Medium\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/questions",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create disposable MCQ",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"disposableQuestionId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "url":  "{{baseUrl}}/questions/{{disposableQuestionId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Delete disposable MCQ",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 204\", () =\u003e pm.response.to.have.status(204));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"subjectId\":{{subjectId}},\"text\":\"Invalid question\",\"a\":\"A\",\"b\":\"B\",\"c\":\"C\",\"d\":\"D\",\"correct\":\"Z\",\"marks\":1,\"difficulty\":\"Impossible\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/questions",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Invalid MCQ is rejected",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 400 for invalid MCQ\", () =\u003e pm.response.to.have.status(400));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"title\":\"Invalid schedule\",\"description\":\"Negative test\",\"subjectId\":{{subjectId}},\"passingMarks\":0,\"startsUtc\":\"2026-12-15T12:00:00Z\",\"endsUtc\":\"2026-12-15T11:00:00Z\",\"durationMinutes\":30,\"questionIds\":[{{questionId}}],\"studentIds\":[\"{{studentId}}\"],\"isPublished\":true}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/exams",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Invalid exam window is rejected",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 400 for end before start\", () =\u003e pm.response.to.have.status(400));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"title\":\"Postman Exam {{timestamp}}\",\"description\":\"Postman workflow test\",\"subjectId\":{{subjectId}},\"passingMarks\":1,\"startsUtc\":\"{{startsUtc}}\",\"endsUtc\":\"{{endsUtc}}\",\"durationMinutes\":null,\"questionIds\":[{{questionId}}],\"studentIds\":[\"{{studentId}}\"],\"isPublished\":false}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/exams",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create scheduled exam draft and assign student",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const now = Date.now();",
+                                                                   "pm.collectionVariables.set(\"startsUtc\", new Date(now - 120000).toISOString());",
+                                                                   "pm.collectionVariables.set(\"endsUtc\", new Date(now + 3600000).toISOString());",
+                                                                   "pm.collectionVariables.set(\"timestamp\", String(now));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "prerequest"
+                                   },
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"examId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "true",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/exams/{{examId}}/publish",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner publishes exam",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"exam published\", () =\u003e pm.expect(pm.response.json().isPublished).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/student/exams",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student sees assigned exam",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"assigned exam is visible\", () =\u003e pm.expect(pm.response.json().some(e =\u003e e.id === Number(pm.collectionVariables.get(\"examId\")))).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/exams/{{examId}}/start",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student starts scheduled exam",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"attemptId\", pm.response.json().id);",
+                                                                   "pm.test(\"correct key omitted from student payload\", () =\u003e pm.expect(JSON.stringify(pm.response.json()).toLowerCase().includes(\"\\\"correct\\\"\")).to.eql(false));",
+                                                                   "const deadlineMs = Date.parse(pm.response.json().deadlineUtc);",
+                                                                   "const scheduledEndMs = Date.parse(pm.collectionVariables.get(\"endsUtc\"));",
+                                                                   "pm.test(\"optional duration uses scheduled end as deadline\", () =\u003e pm.expect(Math.abs(deadlineMs - scheduledEndMs)).to.be.below(2000));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"choice\":\"B\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}/answers/{{questionId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student saves answer",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Restore saved attempt",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"saved choice restored\", () =\u003e pm.expect(pm.response.json().answers[0].choice).to.eql(\"B\"));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "\"TabSwitch\"",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}/activity",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Record browser activity event",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}/submit",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Manual submission evaluates result",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"correct option is scored\", () =\u003e pm.expect(pm.response.json().marks).to.eql(2));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}/submit",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Duplicate submission is rejected",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 409 after finalization\", () =\u003e pm.response.to.have.status(409));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"choice\":\"A\"}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/attempts/{{attemptId}}/answers/{{questionId}}",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Answer after finalization is rejected",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 409 after finalization\", () =\u003e pm.response.to.have.status(409));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/results",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner reads owned results",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"owned result is returned\", () =\u003e pm.expect(pm.response.json().some(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")))).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/results",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Administrator reads all results",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"exam result is returned\", () =\u003e pm.expect(pm.response.json().some(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")))).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/results",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot see unpublished result",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"result hidden before publication\", () =\u003e pm.expect(pm.response.json().some(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")))).to.eql(false));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "true",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "PUT",
+                                     "url":  "{{baseUrl}}/exams/{{examId}}/results/publish",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner publishes results",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/results",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student reads own published results",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.test(\"only the signed-in student is returned\", () =\u003e pm.expect(pm.response.json().every(r =\u003e r.studentId === pm.collectionVariables.get(\"studentId\"))).to.eql(true));",
+                                                                   "pm.test(\"published result is visible\", () =\u003e pm.expect(pm.response.json().some(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")))).to.eql(true));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/activity",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Administrator reviews activity fields",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "const event = pm.response.json().find(a =\u003e a.attemptId === pm.collectionVariables.get(\"attemptId\"));",
+                                                                   "pm.test(\"event stores student exam attempt type and timestamp\", () =\u003e { pm.expect(event).to.exist; pm.expect(event.studentId).to.eql(pm.collectionVariables.get(\"studentId\")); pm.expect(event.examId).to.eql(Number(pm.collectionVariables.get(\"examId\"))); pm.expect(event.eventType).to.eql(\"TabSwitch\"); pm.expect(event.occurredUtc).to.exist; });"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/dashboard",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{adminToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Administrator dashboard",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "GET",
+                                     "url":  "{{baseUrl}}/dashboard",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Examiner dashboard",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "body":  {
+                                                  "raw":  "{\"title\":\"Postman Future Exam {{timestamp}}\",\"description\":\"Out-of-window test\",\"subjectId\":{{subjectId}},\"passingMarks\":0,\"startsUtc\":\"{{futureStartsUtc}}\",\"endsUtc\":\"{{futureEndsUtc}}\",\"durationMinutes\":30,\"questionIds\":[{{questionId}}],\"studentIds\":[\"{{studentId}}\"],\"isPublished\":true}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              },
+                                                  "mode":  "raw"
+                                              },
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/exams",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{examinerToken}}"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Create future exam for start-window test",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "const now = Date.now();",
+                                                                   "pm.collectionVariables.set(\"futureStartsUtc\", new Date(now + 3600000).toISOString());",
+                                                                   "pm.collectionVariables.set(\"futureEndsUtc\", new Date(now + 7200000).toISOString());"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "prerequest"
+                                   },
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.set(\"futureExamId\", pm.response.json().id);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "request":  {
+                                     "method":  "POST",
+                                     "url":  "{{baseUrl}}/exams/{{futureExamId}}/start",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Authorization",
+                                                        "value":  "Bearer {{studentToken}}"
+                                                    }
+                                                ]
+                                 },
+                     "name":  "Student cannot start before scheduled time",
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\"HTTP 400 outside scheduled window\", () =\u003e pm.response.to.have.status(400));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 }
+             ]
 }

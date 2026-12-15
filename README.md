@@ -22,6 +22,8 @@ Online examination and browser activity review platform built for the RST DevSpr
 
 EF Core migrations build the schema. For local development the API connects over the PostgreSQL Unix socket using `EXAMSPHERE_DB`. Set the value through the shell environment. Never commit real passwords or signing keys.
 
+The schema and foreign-key relationships are shown in [docs/ER-DIAGRAM.md](docs/ER-DIAGRAM.md). Safe backend and frontend configuration templates are [backend/.env.example](backend/.env.example) and [docs/frontend-env-example.env](docs/frontend-env-example.env). Copy values into your local environment and replace placeholder secrets; keep real `.env` files untracked.
+
 ## Development demo accounts
 
 Development seed only. Login password for all accounts is `ExamSphere123!`.
@@ -32,11 +34,15 @@ Development seed only. Login password for all accounts is `ExamSphere123!`.
 
 Change or remove these accounts before any real deployment.
 
-## Run
+## Setup and run
 
 See [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md), [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md), and [docs/LEARNING-NOTES.md](docs/LEARNING-NOTES.md).
 
-Start the frontend with `cd frontend && npm install && npm run dev`. The backend is C# ASP.NET Core and runs with `cd backend && dotnet run --urls http://localhost:5080`.
+Requirements: .NET 8 SDK, PostgreSQL 16, and Node.js/npm for React tooling. Start the backend in one terminal with `cd backend && dotnet run --urls http://localhost:5080`. Start the frontend in another with `cd frontend && npm install && npm run dev`. The API applies EF Core migrations at startup in this development setup.
+
+## API
+
+Swagger UI is available at `http://localhost:5080/swagger`. Endpoint details, roles, and request examples are in [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md). The ordered [Postman collection](postman/ExamSphere.postman_collection.json) contains 44 success and rejection scenarios for authentication, role authorization, user and subject management, MCQs, scheduling, attempts, results, activity, and dashboards. Run the collection from the first request; it uses the local development seed accounts and creates test records.
 
 ## Screenshots
 

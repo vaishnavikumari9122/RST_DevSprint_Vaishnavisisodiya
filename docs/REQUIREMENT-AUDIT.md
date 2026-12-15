@@ -13,7 +13,7 @@ The original competition PDF was not found in the checked workspace or attachmen
 | Administrator user management | `GET/POST/PUT /api/users`, deactivate endpoint; React create, edit role/email/active state, deactivate confirmation | Implemented in UI. |
 | Subject management | API supports create/read/update/delete; React supports create/read/update; delete is shown only to Administrator | Implemented. Deletion can fail when foreign-key references exist, and the UI reports that. |
 | Four-option MCQ bank, difficulty and marks | Question entity/API; React add/edit/delete; server validates prompt, four options, correct letter, difficulty, marks and subject | Implemented. Correct option is returned to privileged question managers only; student attempt DTO omits it. |
-| Exam creation, schedule, assignment and publication | API validates UTC window, duration, subject/question consistency, student assignments and passing-score maximum; React creates drafts, assigns, publishes/hides | Implemented. The browser displays start/end in local time; the API enforces UTC. |
+| Exam creation, schedule, assignment and publication | API validates UTC window, optional duration, subject/question consistency, student assignments and passing-score maximum; React creates drafts, assigns, publishes/hides | Implemented. Duration can be left blank; attempt deadline then uses scheduled end. Browser displays local time; API enforces UTC. |
 | Student instructions, timer and question navigation | Exam description, live countdown based on server deadline, question list and answered state | Implemented. The countdown is informational; the server deadline is authoritative. |
 | Auto-save and refresh recovery | Answer API persists each choice; initial student-exam load restores the open attempt and saved answers | Implemented; this review added automatic reload recovery. |
 | Manual confirmation and submission | Confirmation dialog before submit; API finalizes and returns score | Implemented. Duplicate submit returns conflict. |
@@ -30,7 +30,7 @@ The original competition PDF was not found in the checked workspace or attachmen
 | .NET 8 C# backend, EF Core and PostgreSQL | `backend/ExamSphere.Api.csproj`, `AppDbContext`, Npgsql configuration and migrations | Implemented; React/Vite is frontend tooling only. |
 | React student and management interfaces | `frontend/src/App.tsx`, shared responsive stylesheet | Implemented. Browser audit is included in `frontend/scripts/e2e-audit.mjs`. |
 | API documentation and Swagger | `docs/API-DOCUMENTATION.md`, `/swagger` | Implemented. |
-| Postman collection | `postman/ExamSphere.postman_collection.json` | Implemented; sample timestamps and IDs need adjustment for a live run. |
+| Postman collection | `postman/ExamSphere.postman_collection.json` | Implemented; ordered collection captures created IDs/times and tests successful requests, role denials, invalid input, out-of-window starts and finalized attempts. |
 | ER diagram and architecture | `docs/ER-DIAGRAM.md`, `docs/ARCHITECTURE.md` | Implemented. |
 | README, run guide, demo account and learning notes | `README.md`, `docs/HOW-TO-RUN.md`, `docs/LEARNING-NOTES.md` | Implemented. Seed password is a local development convenience and must be changed for deployment. |
 | Screenshots | `docs/screenshots/` | Updated by the E2E script for dashboard, exam list and live attempt. |
@@ -43,10 +43,11 @@ Final verification completed on 15 Dec 2026:
 
 - `dotnet build --no-restore`: passed, zero warnings and zero errors.
 - `npm run build`: passed (TypeScript check and Vite production build).
-- `npm run test:e2e`: passed in Chromium. It exercised Administrator/Examiner/Student access, edit controls, examiner exam ownership, exam assignment and publication, safe student question payloads, answer save and reload recovery, browser activity review, result hiding/publication, and mobile-width overflow.
+- `npm run test:e2e`: passed in Chromium. It exercised Administrator/Examiner/Student access, edit controls, examiner exam ownership, exam assignment and publication, optional-duration deadline behavior, safe student question payloads, answer save and reload recovery, browser activity review, result hiding/publication, and mobile-width overflow.
 - The browser test closed a one-minute attempt's browser, waited past the deadline, then confirmed automatic result creation, late-answer rejection (409) and duplicate-submit rejection (409).
 - Browser console errors and failed requests: none during the successful run.
-- Swagger returned HTTP 200; Postman collection parsed as valid JSON.
+- The Postman collection completed 44 requests and 58 assertions with zero failures, including an exam start rejected before its scheduled window.
+- Swagger returned HTTP 200; `npm run build` passed; Postman collection parsed as valid JSON.
 - Temporary browser-test rows were removed afterward. The local PostgreSQL demo database was verified at 3 seeded users, 1 seeded exam, 0 attempts, 0 results and 0 activity rows.
 
 Run `npm run test:e2e` from `frontend/` with the API and Vite server running to replay the browser workflow. The test uses the three seeded local roles and creates temporary exams in the configured development database.
