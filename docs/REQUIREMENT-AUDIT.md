@@ -47,6 +47,7 @@ Final verification completed on 15 Dec 2026:
 - The browser test closed a one-minute attempt's browser, waited past the deadline, then confirmed automatic result creation, late-answer rejection (409) and duplicate-submit rejection (409).
 - Browser console errors and failed requests: none during the successful run.
 - The Postman collection completed 44 requests and 58 assertions with zero failures, including an exam start rejected before its scheduled window.
+- A separate live API check submitted an attempt with no saved answers and received a score of 0/2; the temporary exam and result were removed afterward.
 - Swagger returned HTTP 200; `npm run build` passed; Postman collection parsed as valid JSON.
 - Temporary browser-test rows were removed afterward. The local PostgreSQL demo database was verified at 3 seeded users, 1 seeded exam, 0 attempts, 0 results and 0 activity rows.
 
