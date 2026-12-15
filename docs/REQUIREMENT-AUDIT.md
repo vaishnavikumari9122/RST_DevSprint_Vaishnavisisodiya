@@ -2,7 +2,7 @@
 
 ## Source and audit scope
 
-The original competition PDF was not found in the checked workspace or attachment folder during this review. At the user's direction, this checklist uses the mandatory feature groups extracted from the problem statement in the preceding project session. It is a feature audit, not a literal page-by-page quotation check; the exact PDF pages could not be independently re-read in this session.
+The original `RST_DevSprint_Problem_Statement.pdf` was located in the user's Downloads folder and all 15 pages were extracted and read for this final audit (page 15 is blank). The detailed requirement-by-requirement evidence and status are in `docs/FINAL-COMPLIANCE-AUDIT.md`.
 
 ## Functional requirements
 
@@ -28,6 +28,7 @@ The original competition PDF was not found in the checked workspace or attachmen
 | Database-backed analytics | `/api/analytics` returns activity distribution, risk categories, per-exam completion, and pass/fail counts | Implemented from PostgreSQL aggregates and shown as responsive charts. |
 | Unpublished result privacy | Student `Submit()` response and `/api/results` visibility filter | Student receives confirmation/status/time only; score data stays in the database until Examiner/Administrator publishes. Examiner results are limited to owned exams; Administrator can see all. |
 | Network recovery and centralized errors | Answer API persistence and restore; `ApiErrors` middleware in `backend/Program.cs` | Chromium regression simulates a temporary 503, checks the visible save failure, retries successfully, and verifies refresh restore. Middleware is registered before controllers, maps `InvalidOperationException` to 400, logs unexpected exceptions and returns a generic 500 body. Unsaved choices are not auto-replayed. |
+| Preserve question and grading history after an exam uses a question | `CoreController.EditQuestion` and `DeleteQuestion` | Final audit found PostgreSQL's question-to-exam join uses cascade deletion. The API now returns 409 for changed/deleted questions already linked to any exam; unchanged edit submissions still succeed. Chromium regression verifies both protected operations. |
 
 ## Technical and submission requirements
 

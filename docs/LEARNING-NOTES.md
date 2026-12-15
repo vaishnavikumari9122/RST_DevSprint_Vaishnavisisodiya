@@ -232,6 +232,12 @@ The current browser run uses the three local demo roles. It covers user, questio
 
 **Q. What does automatic submission depend on?** The ASP.NET background worker runs while the API service is up, finds attempts whose UTC deadline has passed and calls the same finalizer used by manual submission. A closed browser is not required to submit.
 
+## Protecting the question history of an examination
+
+`ExamQuestion` connects an exam to a question-bank row by ID. Deleting that row can cascade through this relationship and remove a question from an exam. Editing its text, options, correct answer or marks can also change how an unfinished attempt is evaluated. The API therefore returns HTTP 409 when a linked question is changed or deleted. Saving the same values is allowed so an edit form can be opened and saved without an accidental data change. For a real revision, add a new question and use it in a new exam.
+
+**Q. Why does a used question return 409?** HTTP 409 means the current request conflicts with saved exam history. We protect exam content and grading consistency instead of silently changing old exams. Questions that no exam uses still have normal create, read, update and delete operations.
+
 ### Activity summary by attempt
 
 - The examiner's Activity logs page now requests `GET /api/activity/summary`.

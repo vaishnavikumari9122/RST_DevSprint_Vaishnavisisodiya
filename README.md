@@ -2,6 +2,8 @@
 
 Online examination and browser activity review platform built for the RST DevSprint .NET competition.
 
+ExamSphere helps institutions schedule assigned exams, save student answers, automatically evaluate submissions and let examiners review exam results and browser activity signals.
+
 ## Stack
 
 - ASP.NET Core 8 Web API, C#, EF Core 8
@@ -45,6 +47,17 @@ Requirements: .NET 8 SDK, PostgreSQL 16, and Node.js/npm for React tooling. Star
 ## API
 
 Swagger UI is available at `http://localhost:5080/swagger`. Endpoint details, roles, and request examples are in [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md). The ordered [Postman collection](postman/ExamSphere.postman_collection.json) contains 44 success and rejection scenarios for authentication, role authorization, user and subject management, MCQs, scheduling, attempts, results, activity, and dashboards. Run the collection from the first request; it uses the local development seed accounts and creates test records.
+
+Quick login example (replace the demo password outside a local demonstration):
+
+```http
+POST http://localhost:5080/api/auth/login
+Content-Type: application/json
+
+{"email":"student@examsphere.local","password":"ExamSphere123!"}
+```
+
+The response contains a JWT token and the user's role. Send it on protected calls as `Authorization: Bearer <token>`. For example, `POST /api/exams/{id}/start` returns safe question options, saved answers and a server UTC deadline; `POST /api/attempts/{id}/submit` returns only `{ "submitted": true, "status": "Submitted", "submittedUtc": "..." }`. The full request and response examples, role matrix and error codes are in the API documentation.
 
 The React SignalR client uses `@microsoft/signalr` 8.x; the ASP.NET Core 8 server provides the hub runtime.
 
