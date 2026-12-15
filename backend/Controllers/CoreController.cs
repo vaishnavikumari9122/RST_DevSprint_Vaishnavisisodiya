@@ -59,6 +59,55 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
     [HttpGet("results"), Authorize] public async Task<IActionResult> Results() { var q = db.ExamResults.Include(r => r.Attempt).ThenInclude(a => a!.Exam).AsQueryable(); if (User.IsInRole("Student")) q = q.Where(r => r.StudentId == Me && r.Attempt!.Exam!.ResultsPublished); else if (User.IsInRole("Examiner")) q = q.Where(r => r.Attempt!.Exam!.ExaminerId == Me); return Ok(await q.Select(r => new { r.ExamId, r.StudentId, r.Marks, r.TotalMarks, percentage = r.TotalMarks == 0 ? 0 : Math.Round(100.0 * r.Marks / r.TotalMarks, 2), r.Passed, r.PublishedUtc }).ToListAsync()); }
     [HttpPost("attempts/{id:guid}/activity"), Authorize(Roles = "Student")] public async Task<IActionResult> Activity(Guid id, [FromBody] string eventType) { var a = await db.ExamAttempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me && x.SubmittedUtc == null && x.DeadlineUtc > DateTime.UtcNow); if (a == null) return NotFound(); db.ActivityLogs.Add(new ActivityLog { AttemptId = id, ExamId = a.ExamId, StudentId = Me, EventType = eventType, OccurredUtc = DateTime.UtcNow }); await db.SaveChangesAsync(); return Ok(); }
     [HttpGet("activity"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> ActivityLogs() { var q = db.ActivityLogs.AsQueryable(); if (User.IsInRole("Examiner")) q = q.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me)); return Ok(await q.OrderByDescending(a => a.OccurredUtc).Take(500).Join(users.Users, a => a.StudentId, u => u.Id, (a, u) => new { a.Id, a.ExamId, a.StudentId, studentEmail = u.Email, a.AttemptId, a.EventType, a.OccurredUtc }).ToListAsync()); }
+    [HttpGet("activity/summary"), Authorize(Roles = "Administrator,Examiner")]
+    public async Task<IActionResult> ActivitySummary()
+    {
+        // Group in PostgreSQL so every displayed count comes from persisted activity records.
+        var activity = db.ActivityLogs.AsQueryable();
+        if (User.IsInRole("Examiner"))
+            activity = activity.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me));
+
+        var summaries = await activity
+            .GroupBy(a => new { a.StudentId, a.ExamId, a.AttemptId })
+            .Select(g => new
+            {
+                g.Key.StudentId,
+                g.Key.ExamId,
+                g.Key.AttemptId,
+                TotalActivities = g.Count(),
+                Copy = g.Count(a => a.EventType == "Copy"),
+                Paste = g.Count(a => a.EventType == "Paste"),
+                TabSwitching = g.Count(a => a.EventType == "TabSwitch" || a.EventType == "Tab Switching"),
+                FullscreenExit = g.Count(a => a.EventType == "FullscreenExit" || a.EventType == "Fullscreen Exit"),
+                FocusLoss = g.Count(a => a.EventType == "FocusLoss" || a.EventType == "Focus Loss"),
+                RightClick = g.Count(a => a.EventType == "ContextMenu" || a.EventType == "RightClick")
+            })
+            .OrderByDescending(a => a.TotalActivities)
+            .ToListAsync();
+
+        var studentIds = summaries.Select(a => a.StudentId).Distinct().ToArray();
+        var examIds = summaries.Select(a => a.ExamId).Distinct().ToArray();
+        var studentEmails = await users.Users.Where(u => studentIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Email ?? "Unknown student");
+        var examTitles = await db.Exams.Where(e => examIds.Contains(e.Id))
+            .ToDictionaryAsync(e => e.Id, e => e.Title);
+
+        return Ok(summaries.Select(a => new
+        {
+            a.StudentId,
+            studentEmail = studentEmails.GetValueOrDefault(a.StudentId, "Unknown student"),
+            a.ExamId,
+            examTitle = examTitles.GetValueOrDefault(a.ExamId, "Unknown examination"),
+            a.AttemptId,
+            a.TotalActivities,
+            a.Copy,
+            a.Paste,
+            a.TabSwitching,
+            a.FullscreenExit,
+            a.FocusLoss,
+            a.RightClick
+        }));
+    }
     [HttpGet("dashboard"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> Dashboard() { var exams = db.Exams.AsQueryable(); var logs = db.ActivityLogs.AsQueryable(); if (User.IsInRole("Examiner")) { exams = exams.Where(e => e.ExaminerId == Me); logs = logs.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me)); } var now = DateTime.UtcNow; var results = db.ExamResults.AsQueryable(); if (User.IsInRole("Examiner")) results = results.Where(r => db.Exams.Any(e => e.Id == r.ExamId && e.ExaminerId == Me)); return Ok(new { students = User.IsInRole("Administrator") ? (await users.GetUsersInRoleAsync("Student")).Count : await db.ExamAssignments.Where(a => exams.Any(e => e.Id == a.ExamId)).Select(a => a.StudentId).Distinct().CountAsync(), examiners = User.IsInRole("Administrator") ? (int?)(await users.GetUsersInRoleAsync("Examiner")).Count : null, totalExams = await exams.CountAsync(), upcoming = await exams.CountAsync(e => e.StartsUtc > now), active = await exams.CountAsync(e => e.StartsUtc <= now && e.EndsUtc > now), completed = await exams.CountAsync(e => e.EndsUtc <= now), participation = await db.ExamAttempts.CountAsync(a => exams.Any(e => e.Id == a.ExamId)), results = await results.CountAsync(), passed = await results.CountAsync(r => r.Passed), failed = await results.CountAsync(r => !r.Passed), activity = await logs.CountAsync(), tabSwitches = await logs.CountAsync(a => a.EventType == "TabSwitch"), fullscreenExits = await logs.CountAsync(a => a.EventType == "FullscreenExit"), copyPaste = await logs.CountAsync(a => a.EventType == "Copy" || a.EventType == "Paste") }); }
 }
 
