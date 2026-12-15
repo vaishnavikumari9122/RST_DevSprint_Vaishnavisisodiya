@@ -20,6 +20,8 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
     public record QuestionDto(int SubjectId, string Text, string A, string B, string C, string D, char Correct, int Marks, string Difficulty);
     public record ExamDto(string Title, string Description, int SubjectId, int PassingMarks, DateTime StartsUtc, DateTime EndsUtc, int? DurationMinutes, List<int> QuestionIds, List<Guid> StudentIds, bool IsPublished = true);
     public record AnswerDto(char Choice);
+    static readonly HashSet<string> SupportedActivityEvents = new(StringComparer.Ordinal)
+        { "TabSwitch", "FocusLoss", "FullscreenExit", "Copy", "Paste", "ContextMenu" };
     [HttpGet("users"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> Users() { var q = users.Users.AsQueryable(); if (User.IsInRole("Examiner")) { var students = await users.GetUsersInRoleAsync("Student"); var ids = students.Select(u => u.Id).ToHashSet(); q = q.Where(u => ids.Contains(u.Id)); } var list = await q.ToListAsync(); var result = new List<object>(); foreach (var u in list) result.Add(new { id = u.Id, email = u.Email, active = u.IsActive, role = (await users.GetRolesAsync(u)).FirstOrDefault() ?? "Student" }); return Ok(result); }
     [HttpPost("users"), Authorize(Roles = "Administrator")] public async Task<IActionResult> CreateUser(UserDto d) { if (!new[] { "Administrator", "Examiner", "Student" }.Contains(d.Role)) return BadRequest("Unknown role."); var u = new AppUser { UserName = d.Email, Email = d.Email }; var x = await users.CreateAsync(u, d.Password); if (!x.Succeeded) return BadRequest(x.Errors); await users.AddToRoleAsync(u, d.Role); return Ok(new { id = u.Id, email = u.Email }); }
     [HttpPut("users/{id:guid}"), Authorize(Roles = "Administrator")] public async Task<IActionResult> UpdateUser(Guid id, UserUpdateDto d) { if (!new[] { "Administrator", "Examiner", "Student" }.Contains(d.Role)) return BadRequest("Unknown role."); var u = await users.FindByIdAsync(id.ToString()); if (u == null) return NotFound(); u.Email = d.Email; u.UserName = d.Email; u.IsActive = d.Active; var result = await users.UpdateAsync(u); if (!result.Succeeded) return BadRequest(result.Errors); var old = await users.GetRolesAsync(u); await users.RemoveFromRolesAsync(u, old); await users.AddToRoleAsync(u, d.Role); return Ok(new { id = u.Id, email = u.Email, active = u.IsActive, role = d.Role }); }
@@ -31,8 +33,40 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
     [HttpGet("questions"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> Questions() => Ok(await db.Questions.Include(q => q.Subject).ToListAsync());
     static bool IsQuestionValid(QuestionDto d) => d.SubjectId > 0 && !string.IsNullOrWhiteSpace(d.Text) && d.Text.Length <= 1000 && new[] { d.A, d.B, d.C, d.D }.All(x => !string.IsNullOrWhiteSpace(x) && x.Length <= 300) && "ABCD".Contains(char.ToUpperInvariant(d.Correct)) && d.Marks is >= 1 and <= 100 && new[] { "Easy", "Medium", "Hard" }.Contains(d.Difficulty);
     [HttpPost("questions"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> AddQuestion(QuestionDto d) { if (!IsQuestionValid(d) || !await db.Subjects.AnyAsync(s => s.Id == d.SubjectId)) return BadRequest("MCQs require a valid subject, prompt, four options, one correct answer and valid difficulty/marks."); var q = new Question { SubjectId = d.SubjectId, Text = d.Text, A = d.A, B = d.B, C = d.C, D = d.D, Correct = char.ToUpperInvariant(d.Correct), Marks = d.Marks, Difficulty = d.Difficulty }; db.Questions.Add(q); await db.SaveChangesAsync(); return Ok(new { id = q.Id }); }
-    [HttpPut("questions/{id:int}"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> EditQuestion(int id, QuestionDto d) { if (!IsQuestionValid(d) || !await db.Subjects.AnyAsync(s => s.Id == d.SubjectId)) return BadRequest("MCQs require a valid subject, prompt, four options, one correct answer and valid difficulty/marks."); var q = await db.Questions.FindAsync(id); if (q == null) return NotFound(); q.SubjectId = d.SubjectId; q.Text = d.Text; q.A = d.A; q.B = d.B; q.C = d.C; q.D = d.D; q.Correct = char.ToUpperInvariant(d.Correct); q.Marks = d.Marks; q.Difficulty = d.Difficulty; await db.SaveChangesAsync(); return Ok(new { id = q.Id }); }
-    [HttpDelete("questions/{id:int}"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> DeleteQuestion(int id) { var q = await db.Questions.FindAsync(id); if (q == null) return NotFound(); db.Questions.Remove(q); await db.SaveChangesAsync(); return NoContent(); }
+    [HttpPut("questions/{id:int}"), Authorize(Roles = "Administrator,Examiner")]
+    public async Task<IActionResult> EditQuestion(int id, QuestionDto d)
+    {
+        if (!IsQuestionValid(d) || !await db.Subjects.AnyAsync(s => s.Id == d.SubjectId))
+            return BadRequest("MCQs require a valid subject, prompt, four options, one correct answer and valid difficulty/marks.");
+
+        var q = await db.Questions.FindAsync(id);
+        if (q == null) return NotFound();
+
+        var isUsedByExam = await db.ExamQuestions.AnyAsync(x => x.QuestionId == id);
+        var isUnchanged = q.SubjectId == d.SubjectId
+            && q.Text == d.Text && q.A == d.A && q.B == d.B && q.C == d.C && q.D == d.D
+            && q.Correct == char.ToUpperInvariant(d.Correct)
+            && q.Marks == d.Marks && q.Difficulty == d.Difficulty;
+        if (isUsedByExam && !isUnchanged)
+            return Conflict("This question is linked to an examination and cannot be changed. Create a new question to preserve exam history.");
+
+        q.SubjectId = d.SubjectId; q.Text = d.Text; q.A = d.A; q.B = d.B; q.C = d.C; q.D = d.D;
+        q.Correct = char.ToUpperInvariant(d.Correct); q.Marks = d.Marks; q.Difficulty = d.Difficulty;
+        await db.SaveChangesAsync();
+        return Ok(new { id = q.Id });
+    }
+
+    [HttpDelete("questions/{id:int}"), Authorize(Roles = "Administrator,Examiner")]
+    public async Task<IActionResult> DeleteQuestion(int id)
+    {
+        var q = await db.Questions.FindAsync(id);
+        if (q == null) return NotFound();
+        if (await db.ExamQuestions.AnyAsync(x => x.QuestionId == id))
+            return Conflict("This question is linked to an examination and cannot be deleted.");
+        db.Questions.Remove(q);
+        await db.SaveChangesAsync();
+        return NoContent();
+    }
     [HttpPost("exams"), Authorize(Roles = "Administrator,Examiner")]
     public async Task<IActionResult> AddExam(ExamDto d)
     {
@@ -59,7 +93,18 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
     [HttpPut("attempts/{id:guid}/answers/{qid:int}"), Authorize(Roles = "Student")] public async Task<IActionResult> Answer(Guid id, int qid, AnswerDto d) { var a = await db.ExamAttempts.Include(x => x.Exam)!.ThenInclude(e => e!.Questions).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); var now = DateTime.UtcNow; if (a == null) return NotFound(); if (a.SubmittedUtc != null || now >= a.DeadlineUtc) { await finalizer.FinalizeAsync(a, now); return Conflict("Attempt is finalized or expired."); } if (!"ABCD".Contains(char.ToUpperInvariant(d.Choice)) || !a.Exam!.Questions.Any(q => q.QuestionId == qid)) return BadRequest(); var ans = await db.StudentAnswers.SingleOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == qid); if (ans == null) db.StudentAnswers.Add(new StudentAnswer { AttemptId = id, QuestionId = qid, Choice = char.ToUpperInvariant(d.Choice), UpdatedUtc = now }); else { ans.Choice = char.ToUpperInvariant(d.Choice); ans.UpdatedUtc = now; } await db.SaveChangesAsync(); var answered = await db.StudentAnswers.Where(x => x.AttemptId == id).Select(x => x.QuestionId).Distinct().CountAsync(); await monitorHub.Clients.Group(MonitoringHub.MonitorGroup(a.ExamId)).SendAsync("ProgressChanged", new { attemptId = id, studentId = a.StudentId, answeredQuestions = answered, totalQuestions = a.Exam.Questions.Count, occurredUtc = now }, HttpContext.RequestAborted); return Ok(new { saved = true, serverUtc = now }); }
     [HttpPost("attempts/{id:guid}/submit"), Authorize(Roles = "Student")] public async Task<IActionResult> Submit(Guid id) { var a = await db.ExamAttempts.Include(x => x.Exam).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); if (a == null) return NotFound(); if (a.SubmittedUtc != null) return Conflict("Already submitted."); await finalizer.FinalizeAsync(a, DateTime.UtcNow); var submittedUtc = await db.ExamAttempts.AsNoTracking().Where(x => x.Id == id && x.StudentId == Me).Select(x => x.SubmittedUtc).SingleAsync(); if (submittedUtc == null) return Conflict("Attempt finalization is still in progress."); return Ok(new { submitted = true, status = "Submitted", submittedUtc }); }
     [HttpGet("results"), Authorize] public async Task<IActionResult> Results() { var q = db.ExamResults.Include(r => r.Attempt).ThenInclude(a => a!.Exam).AsQueryable(); if (User.IsInRole("Student")) q = q.Where(r => r.StudentId == Me && r.Attempt!.Exam!.ResultsPublished); else if (User.IsInRole("Examiner")) q = q.Where(r => r.Attempt!.Exam!.ExaminerId == Me); return Ok(await q.Select(r => new { r.ExamId, r.StudentId, r.Marks, r.TotalMarks, percentage = r.TotalMarks == 0 ? 0 : Math.Round(100.0 * r.Marks / r.TotalMarks, 2), r.Passed, r.PublishedUtc }).ToListAsync()); }
-    [HttpPost("attempts/{id:guid}/activity"), Authorize(Roles = "Student")] public async Task<IActionResult> Activity(Guid id, [FromBody] string eventType) { var a = await db.ExamAttempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me && x.SubmittedUtc == null && x.DeadlineUtc > DateTime.UtcNow); if (a == null) return NotFound(); var occurredUtc = DateTime.UtcNow; db.ActivityLogs.Add(new ActivityLog { AttemptId = id, ExamId = a.ExamId, StudentId = Me, EventType = eventType, OccurredUtc = occurredUtc }); await db.SaveChangesAsync(); await monitorHub.Clients.Group(MonitoringHub.MonitorGroup(a.ExamId)).SendAsync("ActivityRecorded", new { examId = a.ExamId, attemptId = a.Id, studentId = Me, studentEmail = User.FindFirstValue(ClaimTypes.Email), eventType, occurredUtc }, HttpContext.RequestAborted); return Ok(); }
+    [HttpPost("attempts/{id:guid}/activity"), Authorize(Roles = "Student")]
+    public async Task<IActionResult> Activity(Guid id, [FromBody] string eventType)
+    {
+        if (!SupportedActivityEvents.Contains(eventType)) return BadRequest("Unsupported browser activity event.");
+        var a = await db.ExamAttempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me && x.SubmittedUtc == null && x.DeadlineUtc > DateTime.UtcNow);
+        if (a == null) return NotFound();
+        var occurredUtc = DateTime.UtcNow;
+        db.ActivityLogs.Add(new ActivityLog { AttemptId = id, ExamId = a.ExamId, StudentId = Me, EventType = eventType, OccurredUtc = occurredUtc });
+        await db.SaveChangesAsync();
+        await monitorHub.Clients.Group(MonitoringHub.MonitorGroup(a.ExamId)).SendAsync("ActivityRecorded", new { examId = a.ExamId, attemptId = a.Id, studentId = Me, studentEmail = User.FindFirstValue(ClaimTypes.Email), eventType, occurredUtc }, HttpContext.RequestAborted);
+        return Ok();
+    }
     [HttpGet("activity"), Authorize(Roles = "Administrator,Examiner")]
     public async Task<IActionResult> ActivityLogs()
     {

@@ -9,6 +9,8 @@ const suffix = Date.now().toString(36)
 const studentEmail = 'student@examsphere.local'
 const examinerEmail = 'examiner@examsphere.local'
 const failures = []
+const pendingRequests = new Set()
+const expectedNavigationAborts = new WeakSet()
 let expected503ConsoleErrors = 0
 let holdNextDialog = false
 
@@ -24,10 +26,18 @@ page.on('console', message => {
   if (expected503ConsoleErrors > 0 && /503 \(Service Unavailable\)/.test(message.text())) expected503ConsoleErrors--
   else failures.push(`console: ${message.text()}`)
 })
-page.on('requestfailed', request => failures.push(`request failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`))
+page.on('request', request => pendingRequests.add(request))
+page.on('requestfinished', request => pendingRequests.delete(request))
+page.on('requestfailed', request => {
+  const expectedPageNavigation = request.failure()?.errorText === 'net::ERR_ABORTED' && expectedNavigationAborts.has(request)
+  pendingRequests.delete(request)
+  if (!expectedPageNavigation) failures.push(`request failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`)
+})
 page.on('dialog', dialog => { if (!holdNextDialog) void dialog.accept() })
 
 async function login(email, secret) {
+  // A full-page login navigation can cancel an outstanding API request from the previous role page.
+  for (const request of pendingRequests) expectedNavigationAborts.add(request)
   await page.goto(baseUrl)
   await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password').fill(secret)
@@ -55,7 +65,7 @@ async function localInput(minutesFromNow) {
   }, minutesFromNow)
 }
 
-async function createExam(title, durationMinutes, studentId, examinerToken) {
+async function createExam(title, durationMinutes, studentId, examinerToken, examWindowMinutes = 30) {
   const [subjects, questions] = await Promise.all([
     apiAs(examinerToken, '/subjects'), apiAs(examinerToken, '/questions'),
   ])
@@ -70,7 +80,7 @@ async function createExam(title, durationMinutes, studentId, examinerToken) {
   await page.getByPlaceholder('Exam title').fill(title)
   await page.getByPlaceholder('Description').fill('Browser workflow verification')
   await page.locator('input[type="datetime-local"]').nth(0).fill(await localInput(-2))
-  await page.locator('input[type="datetime-local"]').nth(1).fill(await localInput(durationMinutes === 1 ? 8 : 30))
+  await page.locator('input[type="datetime-local"]').nth(1).fill(await localInput(examWindowMinutes))
   if (durationMinutes === null) await page.locator('input[type="number"]').nth(0).fill('')
   else await page.locator('input[type="number"]').nth(0).fill(String(durationMinutes))
   await page.locator('input[type="number"]').nth(1).fill('0')
@@ -140,6 +150,12 @@ try {
   const noDurationExam = exams.find(item => item.title === noDurationTitle)
   assert.ok(exam?.isPublished, 'exam published by examiner')
   assert.ok(noDurationExam?.isPublished, 'exam with no per-attempt duration is published')
+  const linkedQuestionEdit = await apiAs(examinerToken, `/questions/${question.id}`, 'PUT', {
+    subjectId: question.subjectId, text: `${question.text} changed`, a: question.a, b: question.b,
+    c: question.c, d: question.d, correct: question.correct, marks: question.marks, difficulty: question.difficulty,
+  })
+  assert.equal(linkedQuestionEdit.status, 409, 'editing a question already used by an exam cannot change its grading history')
+  assert.equal((await apiAs(examinerToken, `/questions/${question.id}`, 'DELETE')).status, 409, 'deleting a question already used by an exam cannot cascade away exam content')
   const allUsers = await apiAs(examinerToken, '/users')
   assert.equal(JSON.parse(allUsers.text).some(user => user.email === 'admin@examsphere.local'), false, 'examiner user list is limited to students')
   await page.screenshot({ path: '../docs/screenshots/examiner-exams.png', fullPage: true })
@@ -160,6 +176,7 @@ try {
   const expectedDeadline = Math.min(Date.parse(exam.endsUtc), Date.parse(attempt.serverUtc) + 15 * 60_000)
   assert.ok(Math.abs(Date.parse(attempt.deadlineUtc) - expectedDeadline) < 2000, 'late entry receives only the time remaining, capped by its individual duration')
   assert.equal(JSON.stringify(attempt).toLowerCase().includes('"correct"'), false, 'attempt payload does not expose correct-answer field')
+  assert.equal((await apiAs(studentToken, `/attempts/${attempt.id}/activity`, 'POST', 'MadeUpEvent')).status, 400, 'the activity API accepts only the six supported monitoring event types')
   await page.getByText('LIVE ATTEMPT').waitFor()
   await page.getByText(/Fixed submission time \(your local time\):/).waitFor()
   await page.locator('.option').first().click()
@@ -322,7 +339,7 @@ try {
   await login(examinerEmail, password)
 
   const shortTitle = `Closing Browser Exam ${suffix}`
-  await createExam(shortTitle, 1, student.id, examinerToken)
+  await createExam(shortTitle, null, student.id, examinerToken, 1)
   const shortExam = JSON.parse((await apiAs(examinerToken, '/exams')).text).find(item => item.title === shortTitle)
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(studentEmail, password)
@@ -330,7 +347,9 @@ try {
   await page.locator('.exam-row').filter({ hasText: shortTitle }).getByRole('button', { name: 'Start exam' }).click()
   const autoStarted = await autoStartPromise
   assert.equal(autoStarted.status(), 200, 'student starts one-minute test attempt')
-  const autoAttemptId = (await autoStarted.json()).id
+  const scheduledEndAttempt = await autoStarted.json()
+  assert.ok(Math.abs(Date.parse(scheduledEndAttempt.deadlineUtc) - Date.parse(shortExam.endsUtc)) < 2000, 'with no individual duration, scheduled end is the attempt deadline')
+  const autoAttemptId = scheduledEndAttempt.id
   await page.close()
   await new Promise(resolve => setTimeout(resolve, 70_000))
   const autoResult = await apiAs(examinerToken, '/results')
