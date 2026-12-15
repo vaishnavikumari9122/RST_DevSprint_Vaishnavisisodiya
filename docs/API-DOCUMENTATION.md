@@ -6,8 +6,11 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 |---|---|---|---|
 | POST | `/api/auth/login` | Public | Login and issue JWT |
 | GET, POST | `/api/users` | Administrator | List/create users |
+| PUT | `/api/users/{id}` | Administrator | Update email, role, active status |
 | PUT | `/api/users/{id}/deactivate` | Administrator | Deactivate account |
-| GET, POST, PUT | `/api/subjects` | Signed in / Administrator or Examiner for writes | List/create/update subjects |
+| GET | `/api/subjects` | Signed in | List subjects |
+| POST | `/api/subjects` | Administrator or Examiner | Create subject |
+| PUT | `/api/subjects/{id}` | Administrator or Examiner | Update subject |
 | DELETE | `/api/subjects/{id}` | Administrator | Delete subject |
 | GET, POST, PUT, DELETE | `/api/questions` | Administrator or Examiner | Manage four-option MCQs |
 | POST, GET | `/api/exams` | Administrator or Examiner | Create and list exams |

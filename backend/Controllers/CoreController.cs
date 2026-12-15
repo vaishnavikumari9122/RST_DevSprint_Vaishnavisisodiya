@@ -13,12 +13,14 @@ public sealed class CoreController(AppDbContext db,UserManager<AppUser> users,At
 {
  Guid Me=>Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
  public record UserDto(string Email,string Password,string Role);
+ public record UserUpdateDto(string Email,string Role,bool Active);
  public record SubjectDto(string Name,string Description);
  public record QuestionDto(int SubjectId,string Text,string A,string B,string C,string D,char Correct,int Marks,string Difficulty);
  public record ExamDto(string Title,string Description,int SubjectId,int PassingMarks,DateTime StartsUtc,DateTime EndsUtc,int? DurationMinutes,List<int> QuestionIds,List<Guid> StudentIds,bool IsPublished=true);
  public record AnswerDto(char Choice);
  [HttpGet("users"),Authorize(Roles="Administrator,Examiner")] public async Task<IActionResult> Users(){var q=users.Users.AsQueryable();if(User.IsInRole("Examiner")){var students=await users.GetUsersInRoleAsync("Student");var ids=students.Select(u=>u.Id).ToHashSet();q=q.Where(u=>ids.Contains(u.Id));}return Ok(await q.Select(u=>new{id=u.Id,email=u.Email,active=u.IsActive}).ToListAsync());}
- [HttpPost("users"),Authorize(Roles="Administrator")] public async Task<IActionResult> CreateUser(UserDto d){var u=new AppUser{UserName=d.Email,Email=d.Email};var x=await users.CreateAsync(u,d.Password);if(!x.Succeeded)return BadRequest(x.Errors);await users.AddToRoleAsync(u,d.Role);return Ok(new{id=u.Id,email=u.Email});}
+ [HttpPost("users"),Authorize(Roles="Administrator")] public async Task<IActionResult> CreateUser(UserDto d){if(!new[]{"Administrator","Examiner","Student"}.Contains(d.Role))return BadRequest("Unknown role.");var u=new AppUser{UserName=d.Email,Email=d.Email};var x=await users.CreateAsync(u,d.Password);if(!x.Succeeded)return BadRequest(x.Errors);await users.AddToRoleAsync(u,d.Role);return Ok(new{id=u.Id,email=u.Email});}
+ [HttpPut("users/{id:guid}"),Authorize(Roles="Administrator")] public async Task<IActionResult> UpdateUser(Guid id,UserUpdateDto d){if(!new[]{"Administrator","Examiner","Student"}.Contains(d.Role))return BadRequest("Unknown role.");var u=await users.FindByIdAsync(id.ToString());if(u==null)return NotFound();u.Email=d.Email;u.UserName=d.Email;u.IsActive=d.Active;var result=await users.UpdateAsync(u);if(!result.Succeeded)return BadRequest(result.Errors);var old=await users.GetRolesAsync(u);await users.RemoveFromRolesAsync(u,old);await users.AddToRoleAsync(u,d.Role);return Ok(new{id=u.Id,email=u.Email,active=u.IsActive,role=d.Role});}
  [HttpPut("users/{id:guid}/deactivate"),Authorize(Roles="Administrator")] public async Task<IActionResult> Deactivate(Guid id){var u=await users.FindByIdAsync(id.ToString());if(u==null)return NotFound();u.IsActive=false;await users.UpdateAsync(u);return NoContent();}
  [HttpGet("subjects")] public async Task<IActionResult> Subjects()=>Ok(await db.Subjects.ToListAsync());
  [HttpPost("subjects"),Authorize(Roles="Administrator,Examiner")] public async Task<IActionResult> AddSubject(SubjectDto d){var s=new Subject{Name=d.Name,Description=d.Description};db.Subjects.Add(s);await db.SaveChangesAsync();return Ok(s);}

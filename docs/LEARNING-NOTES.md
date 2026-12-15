@@ -103,3 +103,50 @@ A. An examiner can review scores first, then enable student access with the resu
 **Q. Why use a database unique index when code already checks duplicates?**
 A. Concurrent requests can race. The database provides the final guarantee even when two requests run at once.
 
+## Milestone 3 — React examination workspace
+
+### Files
+
+- `frontend/src/App.tsx` contains sign-in, role navigation, dashboard cards, student exam flow and examiner/admin forms.
+- `frontend/src/style.css` defines the responsive layout, typography, buttons, cards, tables and mobile navigation.
+- `frontend/src/main.tsx` mounts React and loads the app.
+- `frontend/.env.example` documents the Vite API address.
+- `frontend/tailwind.config.js` points Tailwind at the React source tree.
+- `frontend/package.json` lists React, Axios, Lucide icons, Vite and Tailwind build dependencies.
+
+### UI request/data flow
+
+1. Login posts credentials to the C# API. React stores the issued token and role list in browser local storage.
+2. The Axios request interceptor adds the bearer token to protected API calls.
+3. The first role controls which navigation items are displayed. Every write and sensitive read is still checked by API authorization.
+4. Students load their assignments, start or restore an attempt, and send each selected choice to the answer endpoint.
+5. The visible countdown uses the API's UTC deadline. The server worker independently finalizes the attempt.
+6. Browser event listeners post review signals while the attempt view is mounted.
+
+### Important syntax
+
+- `useState` stores changing page state such as the current user, exam and answers.
+- `useEffect` loads initial data and adds/removes browser event listeners.
+- Axios `interceptors.request.use` attaches the token once for every API call.
+- `map` renders repeating exam cards and question options from API arrays.
+- `<form onSubmit>` lets the browser handle keyboard submission and React send validated values.
+
+### Verification
+
+- `npm run build` type-checks TypeScript and bundles the production React app.
+- The build output is static frontend assets in `frontend/dist`.
+- Full API flow verified: start, save answer, refresh/restore, calculate result, and reject duplicate submit with HTTP 409.
+- A one-minute attempt was finalized by the background worker after the deadline without a browser request.
+- Future scheduled exam start returned HTTP 400. Invalid password returned 401. Student access to administrator user listing returned 403.
+- An exam whose scheduled window had ended also rejected a start with HTTP 400.
+- Result stayed private until examiner publication, then appeared to the student.
+- Browser activity endpoint accepted a TabSwitch signal for an active attempt.
+
+### Viva
+
+**Q. Why use Axios?** It handles HTTP calls in one place, and its interceptor attaches the JWT consistently.
+
+**Q. Does hiding an admin menu secure the API?** No. The backend independently checks JWT roles on each protected route.
+
+**Q. Why save every answer immediately?** A refresh or network interruption should not discard the latest server-accepted choice.
+
