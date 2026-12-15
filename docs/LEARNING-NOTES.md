@@ -53,3 +53,53 @@ A. A student can change their device clock or close the browser. The API and bac
 **Q. How do we avoid duplicate results?**
 A. Application logic checks whether an attempt is finalized, and a unique database index allows only one result per attempt.
 
+## Milestone 2 — JWT access control and examination APIs
+
+### Files changed
+
+- `backend/Program.cs` adds the JWT bearer handler, role policies, CORS, Swagger and seed initialization.
+- `backend/Controllers/AuthController.cs` validates logins with ASP.NET Identity and returns a signed JWT.
+- `backend/Controllers/CoreController.cs` provides role-protected user, subject, question, exam, attempt, answer, result and activity routes.
+- `backend/Models/Entities.cs` adds an explicit `ResultsPublished` switch to exams.
+- `backend/Migrations/` contains the generated migration for that result switch.
+
+### Request flow
+
+1. The browser sends email and password to `POST /api/auth/login`.
+2. Identity compares the submitted password against its salted hash in PostgreSQL.
+3. A successful login returns a signed JWT with the user ID and role claims.
+4. The browser sends `Authorization: Bearer <token>` on later requests.
+5. ASP.NET authentication validates the signature. `[Authorize(Roles="...")]` checks the role before controller code runs.
+6. EF Core translates controller queries into parameterized SQL. PostgreSQL enforces the foreign keys and unique indexes too.
+
+### Important rules
+
+- Examiner changes are checked against the exam's `ExaminerId`.
+- Students can only start exams assigned to their own user ID.
+- Students only receive question text, options and marks. Correct-answer letters remain in the server model.
+- The exam can be published separately from its results. Student results are filtered until the examiner publishes them.
+- The deadline is calculated as the earlier of the scheduled end and start time plus configured duration.
+- Each answer save updates one row per attempt and question. The frontend may request a restore and receive saved choices.
+
+### Verified
+
+- `dotnet build` succeeded with 0 warnings and 0 errors.
+- Seed student login returned a JWT.
+- Student request to administrator-only `GET /api/users` returned HTTP 403.
+- Student `GET /api/student/exams` returned HTTP 200.
+- Swagger document returned HTTP 200.
+
+### Viva questions
+
+**Q. What is JWT?**
+A. It is a signed token carrying the user's ID and roles. The API validates the signature on each protected request.
+
+**Q. What is the difference between 401 and 403?**
+A. 401 means authentication is missing or invalid. 403 means the user is signed in but lacks the required role.
+
+**Q. Why publish results separately?**
+A. An examiner can review scores first, then enable student access with the result-publication endpoint.
+
+**Q. Why use a database unique index when code already checks duplicates?**
+A. Concurrent requests can race. The database provides the final guarantee even when two requests run at once.
+

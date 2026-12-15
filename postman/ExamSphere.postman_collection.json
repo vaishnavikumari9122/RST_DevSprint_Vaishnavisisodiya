@@ -1,0 +1,19 @@
+{
+  "info": { "name": "ExamSphere API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{"key":"baseUrl","value":"http://localhost:5080/api"},{"key":"token","value":""},{"key":"examId","value":"1"},{"key":"attemptId","value":""},{"key":"questionId","value":"1"}],
+  "item": [
+    {"name":"Authentication","item":[{"name":"Student login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"email\":\"student@examsphere.local\",\"password\":\"ExamSphere123!\"}"},"url":"{{baseUrl}}/auth/login"},"event":[{"listen":"test","script":{"exec":["if(pm.response.code===200)pm.collectionVariables.set('token',pm.response.json().token);"]}}]}]},
+    {"name":"Users - admin role required","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/users"}},
+    {"name":"Subjects","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/subjects"}},
+    {"name":"Question bank","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/questions"}},
+    {"name":"Examinations","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/exams"}},
+    {"name":"Assigned examinations","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/student/exams"}},
+    {"name":"Start exam","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/exams/{{examId}}/start"},"event":[{"listen":"test","script":{"exec":["if(pm.response.code===200)pm.collectionVariables.set('attemptId',pm.response.json().id);"]}}]},
+    {"name":"Save answer","request":{"method":"PUT","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"choice\":\"A\"}"},"url":"{{baseUrl}}/attempts/{{attemptId}}/answers/{{questionId}}"}},
+    {"name":"Restore attempt","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/attempts/{{attemptId}}"}},
+    {"name":"Submit attempt","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/attempts/{{attemptId}}/submit"}},
+    {"name":"Results","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/results"}},
+    {"name":"Record activity","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"\"TabSwitch\""},"url":"{{baseUrl}}/attempts/{{attemptId}}/activity"}},
+    {"name":"Dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{baseUrl}}/dashboard"}}
+  ]
+}

@@ -146,6 +146,9 @@ namespace ExamSphere.Api.Migrations
                     b.Property<int>("PassingMarks")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ResultsPublished")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("StartsUtc")
                         .HasColumnType("timestamp with time zone");
 
