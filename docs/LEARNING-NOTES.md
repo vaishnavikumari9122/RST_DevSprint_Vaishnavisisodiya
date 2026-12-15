@@ -57,7 +57,7 @@ A. Application logic checks whether an attempt is finalized, and a unique databa
 A. Only a submission confirmation, status and UTC timestamp. The finalizer stores the score in PostgreSQL; the student result endpoint does not return it until an examiner or administrator publishes results. Examiners see results for their exams, and administrators can see all results.
 
 **Q. What happens if an answer request fails during a brief network interruption?**
-A. The UI reports that the choice was not saved. After the connection returns, the student can select the answer again; a successful save is stored in PostgreSQL and comes back after refresh. The current UI does not queue and replay an unsaved choice automatically.
+A. The latest choice is first kept in that attempt's browser local storage. The page warns the student and retries when the connection returns and every five seconds. Manual submission waits until the server confirms pending choices. PostgreSQL remains the authoritative saved record. Keep the same browser profile open until the warning disappears.
 
 ## Milestone 2 — JWT access control and examination APIs
 
@@ -149,6 +149,53 @@ A. Concurrent requests can race. The database provides the final guarantee even 
 - An exam whose scheduled window had ended also rejected a start with HTTP 400.
 - Result stayed private until examiner publication, then appeared to the student.
 - Browser activity endpoint accepted a TabSwitch signal for an active attempt.
+
+## Milestone 5 — deadline boundaries and interruption recovery
+
+### Nayi/updated files
+
+- `backend/Services/ExamSchedulePolicy.cs` contains small, deterministic rules for whether an exam is inside its start/end window and how to calculate an attempt deadline.
+- `backend/Controllers/CoreController.cs` calls that same policy when a student starts an exam, so tests and production use identical comparisons.
+- `tests/ExamSphere.BoundaryChecks/Program.cs` is a lightweight .NET executable check. It tests one tick before, exactly at, and one tick after the start and end instants, plus optional/short/long duration rules.
+- `frontend/src/App.tsx` keeps an unacknowledged answer under a key containing its attempt ID, retries on the browser `online` event and a five-second interval, shows the student a warning, and prevents manual submission until queued answers sync.
+- `frontend/src/App.tsx` also waits for SignalR connection startup before stopping a connection during page cleanup; if a page closes during startup, the connection is stopped after startup settles. This avoids a benign client error during browser-close tests.
+- `frontend/scripts/network-recovery-check.mjs` and the existing Chromium audit inject a temporary 503 and verify local queue → retry → server persistence → refresh restoration.
+
+### Important code ka simple meaning
+
+1. `DateTime` values are UTC instants. The start rule accepts `now == StartsUtc`; the end rule rejects `now == EndsUtc`. Isliye boundary par exam jaldi band ya late open nahi hota.
+2. Attempt deadline `min(scheduled end, start + optional duration)` hoti hai. Browser ka clock is decision mein use nahi hota.
+3. Answer API ko bhejne se pehle React local storage mein temporary copy likhta hai. `attemptId` key mein hone se doosre exam ke answers mix nahi hote.
+4. API save successful hone par local copy hata di jaati hai. Agar save fail ho, warning rehti hai aur automatic retry hota hai. Manual submit pending state mein rukta hai; server phir bhi deadline par finalization kar sakta hai.
+5. Local storage sirf temporary recovery copy hai; PostgreSQL hi final saved answer aur evaluation ka source hai. Browser storage clear karne se pehle warning clear hone dein.
+
+### Data flow
+
+Student option chunta hai → React UI turant select dikhata hai → attempt-specific local copy likhta hai → C# `PUT /attempts/{id}/answers/{questionId}` → PostgreSQL upsert → success par local copy remove. Network error aaye to copy rehti hai; `online` event ya retry timer wahi API call phir bhejta hai. Refresh par API se saved choices milte hain aur pending local choice server acknowledgement tak overlay hoti hai.
+
+### Verification
+
+- `dotnet run --project tests/ExamSphere.BoundaryChecks/ExamSphere.BoundaryChecks.csproj` passed all nine schedule cases.
+- `node frontend/scripts/network-recovery-check.mjs` passed: simulated 503, local warning/queue, automatic retry, and API-confirmed saved answer.
+- `node frontend/scripts/e2e-audit.mjs` passed the full Chromium workflow, including result privacy, three roles, monitoring and browser-close finalization.
+- Backend build: 0 warnings, 0 errors. Frontend TypeScript/Vite production build succeeded.
+
+### Viva questions and answers
+
+**Q. `DateTime.UtcNow` kyun use karte hain?**
+A. Server aur database ko ek common timezone mein compare karne ke liye. Student ke laptop ka local clock badalne se server deadline nahi badalti.
+
+**Q. Exact end timestamp par attempt kyun reject hota hai?**
+A. Rule `now < EndsUtc` hai. Equality end ke andar nahi hoti; isliye `now == EndsUtc` par naya attempt start nahi hota.
+
+**Q. Local storage ko PostgreSQL ke badle use kyun nahi karte?**
+A. Local storage network break mein chhoti temporary copy bachata hai. Server acknowledgement ke baad ise hata dete hain; final data aur marks PostgreSQL hi sambhalta hai.
+
+**Q. Retry kaise chalta hai?**
+A. Browser `online` event aane par aur har paanch second mein pending answer API ko dobara bhejte hain. Server answer ko same attempt/question row mein update karta hai, isliye retry duplicate answer row nahi banata.
+
+**Q. Agar pending answer ke beech student submit dabaye?**
+A. UI manual submission ko rok kar batata hai ki answers sync hone chahiye. Deadline par backend apne persisted server deadline se attempt finalize karta hai; client deadline extend nahi kar sakta.
 
 ### Viva
 

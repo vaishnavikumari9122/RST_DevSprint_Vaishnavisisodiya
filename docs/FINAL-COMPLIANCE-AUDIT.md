@@ -2,20 +2,20 @@
 
 **Audit date:** 15 December 2026 (IST)  
 **Source of truth:** `RST_DevSprint_Problem_Statement.pdf`, 15 pages (the final page is blank). All PDF text was extracted and reviewed.  
-**Submission window:** The user confirmed the official window is still open. The PDF specifies an eight-hour window but does not state its absolute start/end timestamp; therefore this audit does not infer an exact deadline. No optional proctoring feature is counted as a PDF requirement.
+**Submission window:** The user confirmed that the official window remains open. The PDF specifies an eight-hour window but does not give an absolute cutoff in the document; this audit does not claim an exact submission timestamp without authoritative timing evidence. No optional proctoring feature is counted as a PDF requirement.
 
 ## Status summary
 
 | Status | Count |
 |---|---:|
-| PASS | 85 |
-| PARTIAL | 12 |
+| PASS | 89 |
+| PARTIAL | 9 |
 | FAIL | 0 |
 | MISSING | 0 |
-| NOT TESTED | 3 |
+| NOT TESTED | 2 |
 | **Total checklist criteria** | **100** |
 
-For a conservative feature compliance percentage, only PASS criteria count as complete; PARTIAL and NOT TESTED receive no credit. **85/100 = 85%** on this 100-row checklist. This is a source-and-test audit, not a claim of 100% compliance. Each checklist row maps a concrete PDF requirement or submission rule to implementation evidence.
+For a conservative feature compliance percentage, only PASS criteria count as complete; PARTIAL and NOT TESTED receive no credit. **89/100 = 89%** on this 100-row checklist. This is a source-and-test audit, not a claim of 100% compliance. Each checklist row maps a concrete PDF requirement or submission rule to implementation evidence.
 
 ## Requirement-by-requirement checklist
 
@@ -24,11 +24,11 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 1 | Working frontend, backend and database application (pp. 2, 12) | `frontend/src/App.tsx`; `backend/Program.cs`; PostgreSQL-backed EF Core. Chromium workflow and both production builds passed. | PASS |
 | 2 | Individual participation (pp. 1–2) | Cannot independently establish participant count from source code. | NOT TESTED |
 | 3 | Original work and participant understanding (pp. 2, 14) | Code can be reviewed; authorship and the participant's ability to explain it cannot be established by automated audit. | NOT TESTED |
-| 4 | Development and final submission within the official eight-hour timeline (pp. 1–2, 13) | PDF provides duration only, not absolute start/deadline. User confirmed the window is open; exact cutoff comparison remains unavailable. | PARTIAL |
+| 4 | Development and final submission within the official eight-hour timeline (pp. 1–2, 13) | User confirmed the window remains open; the PDF itself does not provide an absolute start/deadline, so the strict cutoff cannot be independently timestamp-verified from the submitted source. | PARTIAL |
 | 5 | Repository created within 24 hours of problem release (p. 8) | GitHub repository metadata reports creation at `2026-12-15T06:18:16Z`; PDF release timestamp was not available for comparison. | PARTIAL |
 | 6 | Repository is public (p. 8) | GitHub public repository API returned `private=false` for `vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`. | PASS |
-| 7 | `ricrbhopal` added as collaborator (p. 8) | Permission endpoint returned HTTP 401 without an authenticated GitHub session. | NOT TESTED |
-| 8 | At least five meaningful commits (p. 8) | Local history has 23 commits; remote `main` matched audited HEAD before these audit changes. Messages are descriptive. | PASS |
+| 7 | `ricrbhopal` added as collaborator (p. 8) | Repository owner manually checked GitHub Settings → Collaborators/Manage access and confirmed `ricrbhopal` is Active/accepted. This is owner-reported authenticated UI evidence. | PASS |
+| 8 | At least five meaningful commits (p. 8) | Local history had 26 commits before the current audit changes; each audit commit will be counted and pushed before this report. | PASS |
 | 9 | Email and password login (p. 3) | `AuthController.Login`; Newman and Chromium logins for all three seeded roles succeeded; invalid password returned 401. | PASS |
 | 10 | Secure password hashing (p. 3) | ASP.NET Identity `UserManager` creates/checks credentials; password hashes are managed by Identity, not stored as plaintext in app entities. | PASS |
 | 11 | JWT authentication for protected APIs (p. 3) | `Program.cs` configures signing-key validation; JWT service sets an eight-hour expiry; protected controller and hub routes use authorization. | PASS |
@@ -36,7 +36,7 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 13 | Administrator creates, updates and deactivates accounts (p. 3) | `CoreController.CreateUser`, `UpdateUser`, `Deactivate`; Postman successfully created, updated and deactivated a temporary account. | PASS |
 | 14 | Duplicate email prevention (p. 3) | `RequireUniqueEmail=true` and Identity normalized-email unique index. | PASS |
 | 15 | APIs/data restricted by role (p. 3) | `[Authorize]` policies, per-student attempt ownership and examiner exam-owner filters; Postman and Chromium verified denials and ownership. | PASS |
-| 16 | Deactivated accounts cannot use protected APIs (p. 3) | `OnTokenValidated` rechecks `AppUser.IsActive` and current roles on every request; login also rejects inactive accounts. Runtime post-deactivation token replay was not separately exercised. | PASS |
+| 16 | Deactivated accounts cannot use protected APIs (p. 3) | Runtime test: a temporary account's JWT returned HTTP 200 before deactivation; after the API deactivated the user, the same token returned HTTP 401. Test account was removed afterward. `OnTokenValidated` rechecks active state and roles. | PASS |
 | 17 | Authorized subject creation and management (p. 4) | Subject endpoints enforce roles; create/update/delete and signed-in list tested by Postman/Chromium. | PASS |
 | 18 | Full question CRUD (p. 4) | Question create/read/update/delete endpoints and UI. Postman covers CRUD; linked questions are deliberately protected to preserve exam history. | PASS |
 | 19 | Exactly four MCQ options and one correct answer (p. 4) | `QuestionDto` has exactly A/B/C/D and one correct-letter field; backend validates A–D. Student attempt DTO omits the key. | PASS |
@@ -52,8 +52,8 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 29 | Assign students or groups (p. 4) | Individual `ExamAssignment` records are supported and tested; group entity is not needed for the student-assignment option. | PASS |
 | 30 | Published/unpublished exams (p. 4) | `IsPublished`; examiner create/publish flow and student visibility tested. | PASS |
 | 31 | Exam unavailable before scheduled start (p. 4) | `CoreController.Start` checks server UTC; Postman future-exam start returned 400. | PASS |
-| 32 | Exam is startable at scheduled start boundary (p. 4) | Comparison is `now < StartsUtc`, so equality is accepted by implementation; exact timestamp equality was not deterministically simulated. | PARTIAL |
-| 33 | No start at or after scheduled end (p. 4) | `Start` rejects `now >= EndsUtc`; no dedicated exact-equality HTTP test was run. | PARTIAL |
+| 32 | Exam is startable at scheduled start boundary (p. 4) | `ExamSchedulePolicy.IsWithinStartWindow` accepts equality. Dedicated UTC boundary test passed at exact equality, with one-tick-before and one-tick-after controls. | PASS |
+| 33 | No start at or after scheduled end (p. 4) | The same policy rejects equality and after-end instants. Dedicated UTC boundary test passed at exact equality, with one-tick-before and one-tick-after controls. | PASS |
 | 34 | Active attempts automatically finalize at scheduled end (p. 4) | `ExpiryWorker` scans stored deadlines every five seconds. Final Chromium regression used no per-attempt duration, closed the browser, and verified automatic finalization at the scheduled end. | PASS |
 | 35 | Attempt duration is earlier of individual duration or scheduled end (p. 4) | `Start` persists `min(EndsUtc, now + DurationMinutes)`; Chromium verified the cap and the no-duration scheduled-end case. | PASS |
 | 36 | Store UTC and display local time (p. 4) | API uses UTC deadline fields and `DateTime.UtcNow`; React formats scheduled times with browser `toLocaleString()`. Clock-shift and refresh checks passed. | PASS |
@@ -64,11 +64,11 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 41 | Answered/unanswered indicators (p. 5) | Student navigation shows answered state and count; browser workflow verified saved choice. | PASS |
 | 42 | Server-based countdown (pp. 4–5, 13) | API returns deadline and server timestamp; UI anchors countdown to server time using monotonic `performance.now()`. Device-clock shift test passed. | PASS |
 | 43 | Manual submission confirmation (p. 5) | Student submit button uses a confirmation dialog; E2E submission completed. | PASS |
-| 44 | Preserve state after refresh/network interruption (p. 5) | Successful answers restore from PostgreSQL after refresh. A simulated 503 displays a save failure; the student must select again after connectivity returns. No automatic retry queue exists, so interruption recovery is partial/manual. | PARTIAL |
+| 44 | Preserve state after refresh/network interruption (p. 5) | Browser regression injected HTTP 503 during answer save, verified attempt-scoped local persistence and warning, restored the connection, observed automatic retry and PostgreSQL persistence, then refreshed and verified answer restoration. | PASS |
 | 45 | Automatic MCQ evaluation (p. 5) | `AttemptFinalizer.FinalizeAsync` compares saved choices to server-side correct options. | PASS |
 | 46 | Calculate marks, percentage and pass/fail (p. 5) | `ExamResult` stores marks/total/pass; `/api/results` calculates percentage. Newman verified published score fields. | PASS |
 | 47 | Unanswered questions receive default zero (p. 5) | Finalizer sums only saved correct answers; unanswered items contribute nothing. Prior live regression recorded an unanswered attempt as 0 marks. | PASS |
-| 48 | Prevent duplicate submissions/result generation (p. 5) | Submitted attempts return 409; unique DB index on `ExamResult.AttemptId`; Postman/E2E verified sequential rejection. A fresh test sent 12 concurrent submissions and confirmed exactly one PostgreSQL result row. | PASS |
+| 48 | Prevent duplicate submissions/result generation (p. 5) | Submitted attempts return 409; unique DB index on `ExamResult.AttemptId`; Postman/E2E verified sequential rejection. A test sent 12 concurrent submissions: 10 HTTP 200 and 2 HTTP 409, with exactly one PostgreSQL result row. The 200 bodies contain only `{submitted,status,submittedUtc}` and are safe acknowledgements after one finalization; later sequential duplicates receive 409. The PDF requires preventing duplicate results, not a specific HTTP response code for every concurrent retry. | PASS |
 | 49 | Student views own results only after publication (p. 5) | `/api/results` filters by caller and `ResultsPublished`; E2E/Postman verified hidden before and visible after publication. Submit response contains confirmation/status/timestamp only. | PASS |
 | 50 | Examiner views results for managed exams (p. 5) | Result query filters Examiner by `ExaminerId`; E2E verified owner/non-owner behavior. | PASS |
 | 51 | Administrator views all permitted results (p. 5) | Administrator result query is unfiltered by exam owner; Postman verified result access. | PASS |
@@ -119,8 +119,8 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 96 | Validation on both frontend and backend (p. 12) | UI required fields and backend guards exist; some validation gaps remain as recorded in criterion 71. | PARTIAL |
 | 97 | Clean naming/comments and explainable code (p. 12, 14) | Modular files exist, but `CoreController.cs` has dense one-line handlers; complex deadline/risk logic has comments/docs. | PARTIAL |
 | 98 | Browser/Chromium workflow and mobile behavior | `frontend/scripts/e2e-audit.mjs`; all tested role flows passed with no unexpected console/request errors; mobile overflow check passed. | PASS |
-| 99 | GitHub submission URL and meaningful history | `https://github.com/vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`; 23 commits before this audit; remote main matched starting HEAD. | PASS |
-| 100 | Submit before the strict official deadline (pp. 2, 13) | User confirms the window remains open. Absolute cutoff time is not printed in the PDF, so the last-minute submission margin cannot be independently verified. | PARTIAL |
+| 99 | GitHub submission URL and meaningful history | `https://github.com/vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`; 26 commits existed before this audit, with descriptive incremental commits. | PASS |
+| 100 | Submit before the strict official deadline (pp. 2, 13) | User confirms the window remains open. The PDF does not state an absolute cutoff timestamp, so this audit cannot independently prove the margin between final push and cutoff. | PARTIAL |
 
 ## Findings and changes
 
@@ -128,29 +128,32 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 2. **Activity input validation gap — fixed.** The activity endpoint accepted arbitrary strings. It now allows only `TabSwitch`, `FocusLoss`, `FullscreenExit`, `Copy`, `Paste` and `ContextMenu`, and returns 400 otherwise. Chromium regression verified a fabricated event is rejected.
 3. **Submission result privacy — already fixed before this audit.** Student `Submit()` returns only submission confirmation/status/timestamp. Evaluation remains server-side; `/api/results` releases student score details only after publication.
 4. **Docs gaps — fixed.** README now includes a concrete API/auth example; API docs include major request/response shapes; run guide now includes database setup, configuration and troubleshooting.
+5. **Network recovery — improved and verified.** The student UI writes each answer to attempt-scoped browser storage before sending it. If the API does not acknowledge the save, it displays a warning and retries when the browser comes online and every five seconds. Manual submission waits while the queue is pending. The browser regression injected a 503, confirmed retry and database persistence, and verified refresh restore. Browser storage is local to that browser profile; clearing it before retry would remove the unsaved local copy.
 
 ## Test evidence
 
-- `dotnet build --no-restore`: **passed**, 0 warnings, 0 errors after the code fixes.
+- `dotnet build --no-restore`: **passed**, 0 warnings, 0 errors after the schedule-policy change.
+- `dotnet run --project tests/ExamSphere.BoundaryChecks/ExamSphere.BoundaryChecks.csproj`: **passed all 9 UTC schedule cases**: one tick before/at/after start and end; absent duration; shorter individual duration; longer individual duration capped by scheduled end. These tests execute the exact pure predicate/deadline policy consumed by `CoreController.Start`.
 - `npm run build` (WSL Ubuntu): **passed**, TypeScript and Vite production build (2,312 modules transformed).
-- `npm run test:e2e` (Chromium): **passed** after the question-history guard and scheduled-end regression. Covered all three roles, ownership, question edits/deletes on linked questions, safe question payload, assigned exam start, answer save/refresh, exact 3 Copy and 2 Paste records, risk/timeline/dashboard data, SignalR monitor connection, result privacy/publication, 503 save failure/manual retry/refresh, and browser-close automatic finalization at a scheduled end with no individual duration. The suite also checks warnings, device-clock shift, late answer and duplicate submission. It reported no unexpected browser console errors or failed requests.
+- `node frontend/scripts/e2e-audit.mjs` (Chromium): **passed** all assertions and reported no unexpected browser console errors or failed requests. Covered three roles, ownership, question edit/delete guards, safe question payload, answer save/refresh, exact 3 Copy and 2 Paste records, risk/timeline/dashboard data, SignalR monitoring, unpublished-result privacy/publication, 503-to-automatic-retry recovery, browser-close finalization, late answer and duplicate submission.
+- `node frontend/scripts/network-recovery-check.mjs`: **passed** independently. It injects a 503, observes local queue/warning, restores the route, confirms automatic retry and API persistence, then finalizes its verification attempt.
 - Newman Postman collection: **44 requests, 59 assertions, 0 failures**. Includes successful requests, 403 role denials, invalid MCQ/schedule, future exam start, sanitized submit response, hidden/published results, duplicate submit and finalized-answer rejection.
 - Concurrent submission check: **12 simultaneous submit requests** produced 10 HTTP 200 responses and 2 HTTP 409 responses; PostgreSQL contained exactly **one result row** for that attempt. The temporary exam/result were deleted afterward.
 - SignalR reconnect check in Chromium: deliberately closed the first examiner WebSocket; the browser opened a second connection, rejoined the authorized exam group, returned to `Connected`, and restored the exam snapshot.
 - Swagger and Vite app responded HTTP 200. Database baseline was 3 users, 2 exams, 2 attempts, 2 results and 5 activity rows before/after test cleanup; temporary test exams/users/questions were removed. The original two exams and demo activity rows remain.
 - Browser test asserts an attempt with no individual duration receives the scheduled fixed end as `deadlineUtc`; it then closes the browser and confirms the server finalizer creates the result after that time.
-- Not run: `dotnet test` (no .NET test project exists), deterministic exact-equality start/end HTTP tests, and replaying a token after account deactivation. Those cases require a dedicated clock/test harness or a separate auth scenario.
+- Not run: `dotnet test` (there is no xUnit/NUnit test project; the boundary project is a deterministic executable assertion harness). The equality check is against the exact policy used by the HTTP handler, not a clock-mocked end-to-end HTTP request.
 - One intermediate Chromium run reported an `ERR_ABORTED` for an in-flight `/api/results` fetch during an intentional full-page role switch. The browser harness now distinguishes only requests already pending when that explicit navigation begins; other failed requests remain test failures.
 
 ## Security review and limits
 
-- **Result privacy:** student attempt/question/submit projections omit answer keys and unpublished score fields. Examiner results are filtered to owned exams; Administrator results are unfiltered; Student results are filtered by their ID and publication flag.
+- **Result privacy:** student attempt/question/submit projections omit answer keys and unpublished score fields. The E2E test asserted the exact submit response keys (`submitted`, `status`, `submittedUtc`), verified no student result before publication, and verified marks/percentage/pass status after publication. Examiner results are filtered to owned exams; Administrator results are unfiltered; Student results are filtered by their ID and publication flag.
 - **Passwords/JWT:** ASP.NET Identity handles hashing; the JWT carries roles and expires after eight hours. Each request rechecks account active state and current roles. `JWT_SECRET` must be configured consistently in real deployment; the development fallback generates an ephemeral key.
 - **Database/input:** data access uses EF Core parameters/LINQ; no raw SQL injection surface was found in application endpoints. Backend field/schedule/role/ownership checks are present. The activity event whitelist was added during this audit.
 - **Browser monitoring:** browser events are forgeable/best-effort signals, not proof of cheating. There is no webcam/microphone surveillance and no automatic penalty.
-- **Remaining limitations:** network-failed answer is not automatically queued; the student must select it again after the visible failure message. Controllers directly query EF and many response DTOs are anonymous projections. Several create endpoints respond 200. Exact timestamp equality and post-deactivation token replay still need dedicated automated tests.
-- **GitHub access:** repository is public and remote `main` matched local `main` at the start of this audit. Anonymous collaborator-permission lookup returned 401, so `ricrbhopal` access remains unverified. No authenticated GitHub CLI session was available.
+- **Remaining limitations:** queued answers are held in that browser's local storage until PostgreSQL confirms them; a student should keep the profile intact until the warning clears. Controllers directly query EF and many response DTOs are anonymous projections. Several create endpoints respond 200. The exact absolute event cutoff and problem-release timestamp are not recorded in the PDF, and individual participation/originality require human evidence.
+- **GitHub access:** repository is public. The owner manually confirmed `ricrbhopal` is Active/accepted in the authenticated GitHub collaborator settings. The local change set still needs a final commit/push and remote equality check before this audit is closed.
 
 ## Final verdict
 
-**Core examination workflow: ready for demonstration with stated limitations.** The high-impact data-integrity and event-input gaps found here were fixed and regression-tested. This audit does not claim 100% PDF compliance: external competition-policy items (individual participation, originality/understanding and collaborator grant) could not all be independently verified, exact time-boundary/concurrency/reconnect cases remain untested, and some architecture/style items are partial. Check the collaborator invitation in GitHub Settings before final judging.
+**Core examination workflow: ready for demonstration with stated limitations.** Question history, event validation, answer recovery and timestamp policy checks have evidence. The checklist retains PARTIAL or NOT TESTED where evidence is unavailable or implementation quality is incomplete. Webcam/microphone surveillance is absent and is reported separately as an optional feature, not a mandatory PDF criterion.

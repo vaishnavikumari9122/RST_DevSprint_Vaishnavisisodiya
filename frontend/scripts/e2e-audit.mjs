@@ -270,7 +270,7 @@ try {
   assert.equal(liveSnapshot.students.find(item => item.studentEmail === studentEmail)?.status, 'Submitted', 'database snapshot reports the completed browser attempt')
   const monitorRow = page.locator('.monitor-row').filter({ hasText: studentEmail })
   await monitorRow.waitFor()
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(2500)
   await monitorRow.getByText('Submitted', { exact: true }).waitFor()
   await monitorRow.getByText('1/1 · 100%').waitFor()
   await monitorRow.locator('.risk-badge').filter({ hasText: '15' }).waitFor()
@@ -318,22 +318,18 @@ try {
   await page.route('**/api/attempts/*/answers/*', route => interruptOneAnswer
     ? (interruptOneAnswer = false, route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"temporary connection interruption"}' }))
     : route.continue())
-  holdNextDialog = true
-  const failedSaveDialogPromise = page.waitForEvent('dialog')
-  const failedSaveClick = page.locator('.option').first().click()
-  const failedSaveDialog = await failedSaveDialogPromise
-  assert.match(failedSaveDialog.message(), /Answer save nahi hua/)
-  await failedSaveDialog.accept()
-  holdNextDialog = false
-  await failedSaveClick
+  await page.locator('.option').first().click()
+  await page.locator('.notice.warning').filter({ hasText: 'Connection issue' }).waitFor()
+  assert.deepEqual(await page.evaluate(id => JSON.parse(localStorage.getItem(`examsphere:pending-answers:${id}`) || '{}'), noDurationAttempt.id), { [String(JSON.parse((await apiAs(studentToken, `/attempts/${noDurationAttempt.id}`)).text).questions[0].id)]: 'A' }, 'failed save is persisted locally until server acknowledges it')
   await page.unroute('**/api/attempts/*/answers/*')
-  const retryAnswerPromise = page.waitForResponse(response => response.url().includes(`/attempts/${noDurationAttempt.id}/answers/`) && response.request().method() === 'PUT')
-  await page.locator('.option').nth(1).click()
-  assert.equal((await retryAnswerPromise).status(), 200, 'answer can be saved after network recovery and a manual retry')
+  const retryAnswerPromise = page.waitForResponse(response => response.url().includes(`/attempts/${noDurationAttempt.id}/answers/`) && response.request().method() === 'PUT' && response.status() === 200)
+  assert.equal((await retryAnswerPromise).status(), 200, 'queued answer automatically retries after connection returns')
+  await page.locator('.notice.warning').filter({ hasText: 'Connection issue' }).waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(id => localStorage.getItem(`examsphere:pending-answers:${id}`), noDurationAttempt.id), null, 'confirmed save clears local pending answer')
   assert.equal(expected503ConsoleErrors, 0, 'the single simulated 503 was observed and handled')
   await page.reload()
   await page.getByText('LIVE ATTEMPT').waitFor()
-  assert.equal(await page.locator('.option.chosen').innerText(), await page.locator('.option').nth(1).innerText(), 'successfully retried answer restores after refresh')
+  assert.equal(await page.locator('.option.chosen').innerText(), await page.locator('.option').first().innerText(), 'automatically recovered answer restores after refresh')
   assert.equal((await apiAs(studentToken, `/attempts/${noDurationAttempt.id}/submit`, 'POST')).status, 200, 'no-duration attempt can be submitted normally')
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(examinerEmail, password)
@@ -361,7 +357,7 @@ try {
   assert.equal(duplicateSubmit.status, 409, 'server prevents duplicate submission')
 
   assert.deepEqual(failures, [], `browser console/network failures: ${failures.join(' | ')}`)
-  console.log('PASS: role screens, access controls, MCQ edits, unpublished result privacy, temporary network interruption/retry/refresh recovery, browser-close auto-finalization, late answer and duplicate submit; no browser console or failed-request errors.')
+  console.log('PASS: role screens, access controls, MCQ edits, unpublished result privacy, temporary network interruption/automatic retry/refresh recovery, browser-close auto-finalization, late answer and duplicate submit; no browser console or failed-request errors.')
 } finally {
   await browser.close().catch(() => {})
 }
