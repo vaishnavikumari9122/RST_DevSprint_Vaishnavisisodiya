@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+
+const baseUrl = process.env.E2E_BASE_URL || 'http://localhost:5173'
+const apiUrl = process.env.E2E_API_URL || 'http://localhost:5080/api'
+const password = process.env.E2E_PASSWORD || 'ExamSphere123!'
+const suffix = Date.now().toString(36)
+const studentEmail = 'student@examsphere.local'
+const examinerEmail = 'examiner@examsphere.local'
+const failures = []
+
+// The project workspace uses locally extracted browser libraries when the Linux account has no sudo access.
+const localBrowserLibs = '/tmp/examsphere-e2e-libs/root/usr/lib/x86_64-linux-gnu'
+if (existsSync(localBrowserLibs)) process.env.LD_LIBRARY_PATH = [localBrowserLibs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':')
+
+const browser = await chromium.launch({ headless: true })
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Kolkata' })
+const page = await context.newPage()
+page.on('console', message => { if (message.type() === 'error') failures.push(`console: ${message.text()}`) })
+page.on('requestfailed', request => failures.push(`request failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`))
+page.on('dialog', dialog => dialog.accept())
+
+async function login(email, secret) {
+  await page.goto(baseUrl)
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Password').fill(secret)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.locator('.side-email small').waitFor()
+}
+
+async function apiAs(token, path, method = 'GET', body) {
+  const response = await fetch(`${apiUrl}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  return { status: response.status, text: await response.text() }
+}
+
+async function localInput(minutesFromNow) {
+  return page.evaluate(minutes => {
+    const time = new Date(Date.now() + minutes * 60_000)
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(time).reduce((out, part) => (out[part.type] = part.value, out), {})
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+  }, minutesFromNow)
+}
+
+async function createExam(title, durationMinutes, studentId, examinerToken) {
+  const [subjects, questions] = await Promise.all([
+    apiAs(examinerToken, '/subjects'), apiAs(examinerToken, '/questions'),
+  ])
+  assert.equal(subjects.status, 200)
+  assert.equal(questions.status, 200)
+  const subject = JSON.parse(subjects.text)[0]
+  const question = JSON.parse(questions.text).find(q => q.subjectId === subject.id)
+  assert.ok(question, 'seeded subject has a question')
+  await page.getByRole('button', { name: 'Exams' }).click()
+  await page.getByPlaceholder('Exam title').fill(title)
+  await page.getByPlaceholder('Description').fill('Browser workflow verification')
+  await page.locator('input[type="datetime-local"]').nth(0).fill(await localInput(-2))
+  await page.locator('input[type="datetime-local"]').nth(1).fill(await localInput(durationMinutes === 1 ? 8 : 30))
+  await page.locator('input[type="number"]').nth(0).fill(String(durationMinutes))
+  await page.locator('input[type="number"]').nth(1).fill('0')
+  await page.locator('select[multiple]').nth(0).selectOption(String(question.id))
+  await page.locator('select[multiple]').nth(1).selectOption(studentId)
+  await page.getByRole('button', { name: 'Create examination' }).click()
+  await page.getByText('Examination created as a draft.').waitFor()
+  const row = page.locator('.exam-row').filter({ hasText: title })
+  await row.getByRole('button', { name: 'Publish', exact: true }).click()
+  await row.getByText(/Published/).waitFor()
+  return { question }
+}
+
+try {
+  await login('admin@examsphere.local', password)
+  await page.screenshot({ path: '../docs/screenshots/dashboard-admin.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Users' }).click()
+  const adminToken = await page.evaluate(() => localStorage.getItem('token'))
+  const users = JSON.parse((await apiAs(adminToken, '/users')).text)
+  const student = users.find(user => user.email === studentEmail)
+  assert.ok(student, 'seeded student appears in administrator user list')
+  const studentRow = page.locator('.tr').filter({ hasText: studentEmail })
+  await studentRow.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByText('User updated successfully.').waitFor()
+
+  await page.getByRole('button', { name: 'Question bank' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByText('Question updated successfully.').waitFor()
+
+  await page.getByRole('button', { name: 'Subjects' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Save subject' }).click()
+  await page.getByText('Subject updated.').waitFor()
+  const adminOwnedTitle = `Admin Owned Exam ${suffix}`
+  await createExam(adminOwnedTitle, 10, student.id, adminToken)
+  const adminOwnedExam = JSON.parse((await apiAs(adminToken, '/exams')).text).find(exam => exam.title === adminOwnedTitle)
+  assert.ok(adminOwnedExam, 'administrator-created examination exists')
+  console.log('PASS: administrator login, account edit, and subject/question edit controls')
+
+  const examinerResponse = await fetch(`${apiUrl}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: examinerEmail, password }) })
+  const examinerLogin = await examinerResponse.json()
+  const examinerToken = examinerLogin.token
+  assert.ok(examinerToken, 'examiner login succeeded')
+  assert.deepEqual(examinerLogin.user.roles, ['Examiner'], 'demo account has the examiner role')
+  await page.locator('.icon-btn').click()
+  await login(examinerEmail, password)
+  assert.equal(await page.locator('.side-email small').innerText(), 'Examiner', 'examiner identity is displayed in the app')
+  const examinerNav = await page.locator('.nav-item').allTextContents()
+  assert.equal(examinerNav.some(label => label.trim() === 'Users'), false, `examiner does not see administrator user controls (navigation: ${examinerNav.join(', ')})`)
+  assert.equal((await apiAs(examinerToken, '/users')).status, 200, 'examiner may read student accounts only')
+  assert.equal(JSON.parse((await apiAs(examinerToken, '/exams')).text).some(item => item.id === adminOwnedExam.id), false, 'examiner list is limited to exams they own')
+  assert.equal((await apiAs(examinerToken, `/exams/${adminOwnedExam.id}/publish`, 'PUT', false)).status, 403, 'examiner cannot publish an administrator-owned exam')
+
+  const normalTitle = `Browser Exam ${suffix}`
+  const { question } = await createExam(normalTitle, 15, student.id, examinerToken)
+  const exams = JSON.parse((await apiAs(examinerToken, '/exams')).text)
+  const exam = exams.find(item => item.title === normalTitle)
+  assert.ok(exam?.isPublished, 'exam published by examiner')
+  const allUsers = await apiAs(examinerToken, '/users')
+  assert.equal(JSON.parse(allUsers.text).some(user => user.email === 'admin@examsphere.local'), false, 'examiner user list is limited to students')
+  await page.screenshot({ path: '../docs/screenshots/examiner-exams.png', fullPage: true })
+  console.log('PASS: examiner role isolation and exam creation/assignment/publication')
+
+  await page.evaluate(() => document.querySelector('.icon-btn')?.click())
+  await login(studentEmail, password)
+  assert.equal(await page.getByRole('button', { name: 'Users' }).count(), 0, 'student does not see management navigation')
+  const studentToken = await page.evaluate(() => localStorage.getItem('token'))
+  assert.equal((await apiAs(studentToken, '/users')).status, 403, 'student API access to management endpoints is denied')
+  await page.getByRole('button', { name: 'My exams' }).click()
+  const startResponsePromise = page.waitForResponse(response => response.url().includes(`/exams/${exam.id}/start`) && response.request().method() === 'POST')
+  await page.locator('.exam-row').filter({ hasText: normalTitle }).getByRole('button', { name: 'Start exam' }).click()
+  const startResponse = await startResponsePromise
+  assert.equal(startResponse.status(), 200, 'assigned student can start published exam')
+  const attempt = await startResponse.json()
+  assert.equal(JSON.stringify(attempt).toLowerCase().includes('"correct"'), false, 'attempt payload does not expose correct-answer field')
+  await page.getByText('LIVE ATTEMPT').waitFor()
+  await page.locator('.option').first().click()
+  const activityResponsePromise = page.waitForResponse(response => response.url().includes(`/attempts/${attempt.id}/activity`) && response.request().method() === 'POST')
+  await page.evaluate(() => document.dispatchEvent(new Event('copy', { bubbles: true })))
+  assert.equal((await activityResponsePromise).status(), 200, 'browser event is recorded by the API')
+  await page.getByText(/Copy event recorded for review/).waitFor()
+  await page.reload()
+  await page.getByText('LIVE ATTEMPT').waitFor()
+  await page.getByRole('button', { name: /Q1.*Answered/ }).waitFor()
+  await page.screenshot({ path: '../docs/screenshots/student-attempt.png', fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'student attempt fits a mobile viewport without horizontal overflow')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  console.log('PASS: student exam, safe question payload and saved answer restored after browser refresh')
+  await page.getByRole('button', { name: 'Submit examination' }).click()
+  await page.getByRole('button', { name: 'My results' }).click()
+  await page.getByText('No published results available.').waitFor()
+
+  await page.evaluate(() => document.querySelector('.icon-btn')?.click())
+  await login(examinerEmail, password)
+  const activityLogs = JSON.parse((await apiAs(examinerToken, '/activity')).text)
+  assert.ok(activityLogs.some(item => item.examId === exam.id && item.eventType === 'Copy' && item.studentEmail === studentEmail), 'examiner can review recorded student browser activity')
+  await page.getByRole('button', { name: 'Exams' }).click()
+  const normalRow = page.locator('.exam-row').filter({ hasText: normalTitle })
+  await normalRow.getByRole('button', { name: 'Publish results' }).click()
+  await normalRow.getByRole('button', { name: 'Hide results' }).waitFor()
+
+  await page.evaluate(() => document.querySelector('.icon-btn')?.click())
+  await login(studentEmail, password)
+  await page.getByRole('button', { name: 'My results' }).click()
+  await page.locator('.tr').filter({ hasText: `Exam #${exam.id}` }).waitFor()
+  await page.locator('.tr').filter({ hasText: `Exam #${exam.id}` }).getByText(/\d+\/\d+ · \d+\.?\d*%/).waitFor()
+  console.log('PASS: manual submission and result hidden until examiner publication')
+
+  const shortTitle = `Closing Browser Exam ${suffix}`
+  await page.evaluate(() => document.querySelector('.icon-btn')?.click())
+  await login(examinerEmail, password)
+  await createExam(shortTitle, 1, student.id, examinerToken)
+  const shortExam = JSON.parse((await apiAs(examinerToken, '/exams')).text).find(item => item.title === shortTitle)
+  await page.evaluate(() => document.querySelector('.icon-btn')?.click())
+  await login(studentEmail, password)
+  const autoStartPromise = page.waitForResponse(response => response.url().includes(`/exams/${shortExam.id}/start`) && response.request().method() === 'POST')
+  await page.locator('.exam-row').filter({ hasText: shortTitle }).getByRole('button', { name: 'Start exam' }).click()
+  const autoStarted = await autoStartPromise
+  assert.equal(autoStarted.status(), 200, 'student starts one-minute test attempt')
+  const autoAttemptId = (await autoStarted.json()).id
+  await page.close()
+  await new Promise(resolve => setTimeout(resolve, 70_000))
+  const autoResult = await apiAs(examinerToken, '/results')
+  assert.equal(autoResult.status, 200)
+  assert.ok(JSON.parse(autoResult.text).some(result => result.examId === shortExam.id), 'server finalizes attempt after browser closes')
+  const lateAnswer = await apiAs(studentToken, `/attempts/${autoAttemptId}/answers/${question.id}`, 'PUT', { choice: 'A' })
+  assert.equal(lateAnswer.status, 409, 'server rejects late answer after automatic finalization')
+  const duplicateSubmit = await apiAs(studentToken, `/attempts/${autoAttemptId}/submit`, 'POST')
+  assert.equal(duplicateSubmit.status, 409, 'server prevents duplicate submission')
+
+  assert.deepEqual(failures, [], `browser console/network failures: ${failures.join(' | ')}`)
+  console.log('PASS: role screens, user/question/subject edits, exam publish/assignment, safe question payload, auto refresh recovery, submission/result visibility, browser-close auto-finalization, late answer and duplicate submit; no browser console or failed-request errors.')
+} finally {
+  await browser.close().catch(() => {})
+}
