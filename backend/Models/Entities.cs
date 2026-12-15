@@ -1,0 +1,14 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace ExamSphere.Api.Models;
+
+public sealed class AppUser : IdentityUser<Guid> { public bool IsActive { get; set; } = true; }
+public sealed class Subject { public int Id { get; set; } public string Name { get; set; } = ""; public string Description { get; set; } = ""; }
+public sealed class Question { public int Id { get; set; } public int SubjectId { get; set; } public Subject? Subject { get; set; } public string Text { get; set; } = ""; public string A { get; set; } = ""; public string B { get; set; } = ""; public string C { get; set; } = ""; public string D { get; set; } = ""; public char Correct { get; set; } public int Marks { get; set; } = 1; public string Difficulty { get; set; } = "Easy"; }
+public sealed class Exam { public int Id { get; set; } public string Title { get; set; } = ""; public string Description { get; set; } = ""; public int SubjectId { get; set; } public Subject? Subject { get; set; } public int PassingMarks { get; set; } public DateTime StartsUtc { get; set; } public DateTime EndsUtc { get; set; } public int? DurationMinutes { get; set; } public bool IsPublished { get; set; } public Guid ExaminerId { get; set; } public List<ExamQuestion> Questions { get; set; } = []; public List<ExamAssignment> Assignments { get; set; } = []; }
+public sealed class ExamQuestion { public int ExamId { get; set; } public Exam? Exam { get; set; } public int QuestionId { get; set; } public Question? Question { get; set; } }
+public sealed class ExamAssignment { public int ExamId { get; set; } public Exam? Exam { get; set; } public Guid StudentId { get; set; } public AppUser? Student { get; set; } }
+public sealed class ExamAttempt { public Guid Id { get; set; } = Guid.NewGuid(); public int ExamId { get; set; } public Exam? Exam { get; set; } public Guid StudentId { get; set; } public DateTime StartedUtc { get; set; } public DateTime DeadlineUtc { get; set; } public DateTime? SubmittedUtc { get; set; } public List<StudentAnswer> Answers { get; set; } = []; }
+public sealed class StudentAnswer { public int Id { get; set; } public Guid AttemptId { get; set; } public ExamAttempt? Attempt { get; set; } public int QuestionId { get; set; } public char Choice { get; set; } public DateTime UpdatedUtc { get; set; } }
+public sealed class ExamResult { public int Id { get; set; } public Guid AttemptId { get; set; } public ExamAttempt? Attempt { get; set; } public Guid StudentId { get; set; } public int ExamId { get; set; } public int Marks { get; set; } public int TotalMarks { get; set; } public bool Passed { get; set; } public DateTime PublishedUtc { get; set; } }
+public sealed class ActivityLog { public long Id { get; set; } public int ExamId { get; set; } public Guid StudentId { get; set; } public Guid AttemptId { get; set; } public string EventType { get; set; } = ""; public DateTime OccurredUtc { get; set; } }
