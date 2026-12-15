@@ -223,3 +223,15 @@ The current browser run uses the three local demo roles. It covers user, questio
 **Q. What restores the student attempt after refresh?** The student exam list contains the open attempt ID. The React page requests that attempt from the API and rebuilds the question/answer state from its database records.
 
 **Q. What does automatic submission depend on?** The ASP.NET background worker runs while the API service is up, finds attempts whose UTC deadline has passed and calls the same finalizer used by manual submission. A closed browser is not required to submit.
+
+### Activity summary by attempt
+
+- The examiner's Activity logs page now requests `GET /api/activity/summary`.
+- `CoreController.ActivitySummary` groups persisted `ActivityLogs` by `StudentId`, `ExamId` and `AttemptId` in PostgreSQL. Conditional counts classify Copy, Paste, Tab Switching, Fullscreen Exit, Focus Loss and Right Click; `Count()` gives total activity records.
+- Examiner requests are filtered to exams they own. The administrator can inspect all summaries. The UI also displays student email, exam title and attempt ID, so repeated attempts remain separate rows.
+- The count fields are projections of database rows; the frontend does not calculate or invent activity totals.
+- `Examiner Activity Count Demo` is a local seeded-by-API demonstration attempt with exactly three Copy records and two Paste records. It remains available for a live demonstration and is not fabricated dashboard output.
+
+**Viva: Why group by AttemptId as well as student and exam?** A student can retry or have multiple attempts for an exam. Including the attempt ID keeps each attempt's activity counts separate.
+
+**Viva: Where do Copy and Paste totals come from?** The API runs grouped conditional counts against saved PostgreSQL activity records and returns those counts to React.

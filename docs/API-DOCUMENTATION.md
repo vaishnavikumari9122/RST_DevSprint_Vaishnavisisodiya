@@ -25,6 +25,7 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 | GET | `/api/results` | Signed in | Own, managed, or all results by role |
 | POST | `/api/attempts/{id}/activity` | Active attempt owner | Record browser event |
 | GET | `/api/activity` | Administrator or Examiner | Review logs |
+| GET | `/api/activity/summary` | Administrator or Examiner | Count recorded events by student, exam and attempt; examiner scope is limited to owned exams |
 | GET | `/api/dashboard` | Administrator or Examiner | Database-backed counts |
 
 Example login request:

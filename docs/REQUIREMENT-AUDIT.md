@@ -20,7 +20,7 @@ The original competition PDF was not found in the checked workspace or attachmen
 | Deadline enforcement and offline finalization | Answer endpoint rejects submitted/expired attempts; hosted expiry worker finalizes due attempts every five seconds | Implemented in application while the API service is running. A powered-off server cannot execute background work until restarted. |
 | Automatic evaluation and one result per attempt | Server-side correct-answer comparison; unanswered answers score zero; DB unique index on result attempt ID | Implemented. |
 | Result publication and visibility | Examiner/admin publish toggle; student result query filters to published exams | Implemented. |
-| Browser activity events and warnings | Client records tab visibility, focus, fullscreen, copy, paste and context-menu events; student sees a review notice; dashboards/log screen show records | Implemented as review signals only; these client events are not proof of misconduct. |
+| Browser activity events, warnings and per-attempt counts | Client records tab visibility, focus, fullscreen, copy, paste and context-menu events; student sees a review notice; `/api/activity/summary` groups and counts PostgreSQL records by student, exam and attempt | Implemented. Examiner rows show total plus Copy, Paste, Tab Switching, Fullscreen Exit, Focus Loss and Right Click. Signals are not proof of misconduct. |
 | Role dashboards and participation | Database dashboard API provides counts; exam list shows assigned and attempted counts; examiner metrics and logs are scoped to owned exams | Implemented. The dashboard uses summary cards rather than a separate charting package. |
 
 ## Technical and submission requirements
@@ -44,11 +44,13 @@ Final verification completed on 15 Dec 2026:
 - `dotnet build --no-restore`: passed, zero warnings and zero errors.
 - `npm run build`: passed (TypeScript check and Vite production build).
 - `npm run test:e2e`: passed in Chromium. It exercised Administrator/Examiner/Student access, edit controls, examiner exam ownership, exam assignment and publication, optional-duration deadline behavior, safe student question payloads, answer save and reload recovery, browser activity review, result hiding/publication, and mobile-width overflow.
+- The browser regression now also creates three Copy and two Paste records for one attempt, reads the examiner's per-attempt summary and checks that the visible row displays Total 5, Copy 3, Paste 2, and zero for the other event types.
 - The browser test closed a one-minute attempt's browser, waited past the deadline, then confirmed automatic result creation, late-answer rejection (409) and duplicate-submit rejection (409).
 - Browser console errors and failed requests: none during the successful run.
 - The Postman collection completed 44 requests and 58 assertions with zero failures, including an exam start rejected before its scheduled window.
 - A separate live API check submitted an attempt with no saved answers and received a score of 0/2; the temporary exam and result were removed afterward.
+- The new activity summary was checked in Chromium against PostgreSQL records: one student's attempt displayed **Total 5, Copy 3, Paste 2** and zero for the other four event types. A direct PostgreSQL query for that attempt returned exactly three `Copy` and two `Paste` rows. The screenshot is `docs/screenshots/examiner-activity-counts.png`.
 - Swagger returned HTTP 200; `npm run build` passed; Postman collection parsed as valid JSON.
-- Temporary browser-test rows were removed afterward. The local PostgreSQL demo database was verified at 3 seeded users, 1 seeded exam, 0 attempts, 0 results and 0 activity rows.
+- Temporary regression rows were removed. One clearly titled `Examiner Activity Count Demo` exam/attempt and its five requested activity rows remain in the local database so the screenshot and examiner demo are reproducible. PostgreSQL currently contains the three seeded users, the original seeded exam plus this demo exam, one open demo attempt, and exactly five activity rows for it.
 
 Run `npm run test:e2e` from `frontend/` with the API and Vite server running to replay the browser workflow. The test uses the three seeded local roles and creates temporary exams in the configured development database.

@@ -50,6 +50,8 @@ Swagger UI is available at `http://localhost:5080/swagger`. Endpoint details, ro
 |---|---|---|
 | ![Administrator dashboard](docs/screenshots/dashboard-admin.png) | ![Examiner exam workflow](docs/screenshots/examiner-exams.png) | ![Student live attempt](docs/screenshots/student-attempt.png) |
 
+The examiner monitoring view groups persisted browser events by student, examination and attempt: ![Examiner activity counts](docs/screenshots/examiner-activity-counts.png)
+
 ## Future improvements
 
 Add pagination, audit history retention, and production deployment secret management.
