@@ -152,7 +152,7 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 - **Database/input:** data access uses EF Core parameters/LINQ; no raw SQL injection surface was found in application endpoints. Backend field/schedule/role/ownership checks are present. The activity event whitelist was added during this audit.
 - **Browser monitoring:** browser events are forgeable/best-effort signals, not proof of cheating. There is no webcam/microphone surveillance and no automatic penalty.
 - **Remaining limitations:** queued answers are held in that browser's local storage until PostgreSQL confirms them; a student should keep the profile intact until the warning clears. Controllers directly query EF and many response DTOs are anonymous projections. Several create endpoints respond 200. The exact absolute event cutoff and problem-release timestamp are not recorded in the PDF, and individual participation/originality require human evidence.
-- **GitHub access:** public repository API returned `private=false`; the GitHub API reports the main branch push. Local `main` and remote `main` matched at SHA `0d8e23cb50895e9554e4d64ecb9a8ef0fbab79da`. The owner manually confirmed `ricrbhopal` is Active/accepted in authenticated GitHub collaborator settings. The final documentation commit is to be checked against remote `main` before closing this audit.
+- **GitHub access:** public repository API returned `private=false`; `git ls-remote` confirmed remote `main` equals local `main` after successful pushes, and the working tree was clean. The owner manually confirmed `ricrbhopal` is Active/accepted in authenticated GitHub collaborator settings.
 
 ## Final verdict
 
