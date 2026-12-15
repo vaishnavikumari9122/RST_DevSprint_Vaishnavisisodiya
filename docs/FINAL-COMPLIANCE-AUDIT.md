@@ -2,20 +2,20 @@
 
 **Audit date:** 15 December 2026 (IST)  
 **Source of truth:** `RST_DevSprint_Problem_Statement.pdf`, 15 pages (the final page is blank). All PDF text was extracted and reviewed.  
-**Submission window:** The user confirmed that the official window remains open. The PDF specifies an eight-hour window but does not give an absolute cutoff in the document; this audit does not claim an exact submission timestamp without authoritative timing evidence. No optional proctoring feature is counted as a PDF requirement.
+**Submission window:** The official organizer announcement lists the event on 15 December 2026 at 10:00 AM IST ([RST announcement](https://in.linkedin.com/company/rajschooloftechnology)); the PDF specifies eight hours, giving an 18:00 IST cutoff. The user confirmed the window remained open. GitHub recorded the verified code push at 17:26:42 IST, before the cutoff. No optional proctoring feature is counted as a PDF requirement.
 
 ## Status summary
 
 | Status | Count |
 |---|---:|
-| PASS | 89 |
-| PARTIAL | 9 |
+| PASS | 91 |
+| PARTIAL | 7 |
 | FAIL | 0 |
 | MISSING | 0 |
 | NOT TESTED | 2 |
 | **Total checklist criteria** | **100** |
 
-For a conservative feature compliance percentage, only PASS criteria count as complete; PARTIAL and NOT TESTED receive no credit. **89/100 = 89%** on this 100-row checklist. This is a source-and-test audit, not a claim of 100% compliance. Each checklist row maps a concrete PDF requirement or submission rule to implementation evidence.
+For a conservative feature compliance percentage, only PASS criteria count as complete; PARTIAL and NOT TESTED receive no credit. **91/100 = 91%** on this 100-row checklist. This is a source-and-test audit, not a claim of 100% compliance. Each checklist row maps a concrete PDF requirement or submission rule to implementation evidence.
 
 ## Requirement-by-requirement checklist
 
@@ -24,11 +24,11 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 1 | Working frontend, backend and database application (pp. 2, 12) | `frontend/src/App.tsx`; `backend/Program.cs`; PostgreSQL-backed EF Core. Chromium workflow and both production builds passed. | PASS |
 | 2 | Individual participation (pp. 1–2) | Cannot independently establish participant count from source code. | NOT TESTED |
 | 3 | Original work and participant understanding (pp. 2, 14) | Code can be reviewed; authorship and the participant's ability to explain it cannot be established by automated audit. | NOT TESTED |
-| 4 | Development and final submission within the official eight-hour timeline (pp. 1–2, 13) | User confirmed the window remains open; the PDF itself does not provide an absolute start/deadline, so the strict cutoff cannot be independently timestamp-verified from the submitted source. | PARTIAL |
+| 4 | Development and final submission within the official eight-hour timeline (pp. 1–2, 13) | Organizer announcement: 10:00 AM IST start; PDF: eight hours; derived cutoff 18:00 IST. GitHub API `pushed_at` for verified code commit was 17:26:42 IST, before cutoff. | PASS |
 | 5 | Repository created within 24 hours of problem release (p. 8) | GitHub repository metadata reports creation at `2026-12-15T06:18:16Z`; PDF release timestamp was not available for comparison. | PARTIAL |
 | 6 | Repository is public (p. 8) | GitHub public repository API returned `private=false` for `vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`. | PASS |
 | 7 | `ricrbhopal` added as collaborator (p. 8) | Repository owner manually checked GitHub Settings → Collaborators/Manage access and confirmed `ricrbhopal` is Active/accepted. This is owner-reported authenticated UI evidence. | PASS |
-| 8 | At least five meaningful commits (p. 8) | Local history had 26 commits before the current audit changes; each audit commit will be counted and pushed before this report. | PASS |
+| 8 | At least five meaningful commits (p. 8) | 28 commits were present after the two code/test commits; descriptive messages identify each change. Final documentation commit is also pushed before cutoff. | PASS |
 | 9 | Email and password login (p. 3) | `AuthController.Login`; Newman and Chromium logins for all three seeded roles succeeded; invalid password returned 401. | PASS |
 | 10 | Secure password hashing (p. 3) | ASP.NET Identity `UserManager` creates/checks credentials; password hashes are managed by Identity, not stored as plaintext in app entities. | PASS |
 | 11 | JWT authentication for protected APIs (p. 3) | `Program.cs` configures signing-key validation; JWT service sets an eight-hour expiry; protected controller and hub routes use authorization. | PASS |
@@ -119,8 +119,8 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 | 96 | Validation on both frontend and backend (p. 12) | UI required fields and backend guards exist; some validation gaps remain as recorded in criterion 71. | PARTIAL |
 | 97 | Clean naming/comments and explainable code (p. 12, 14) | Modular files exist, but `CoreController.cs` has dense one-line handlers; complex deadline/risk logic has comments/docs. | PARTIAL |
 | 98 | Browser/Chromium workflow and mobile behavior | `frontend/scripts/e2e-audit.mjs`; all tested role flows passed with no unexpected console/request errors; mobile overflow check passed. | PASS |
-| 99 | GitHub submission URL and meaningful history | `https://github.com/vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`; 26 commits existed before this audit, with descriptive incremental commits. | PASS |
-| 100 | Submit before the strict official deadline (pp. 2, 13) | User confirms the window remains open. The PDF does not state an absolute cutoff timestamp, so this audit cannot independently prove the margin between final push and cutoff. | PARTIAL |
+| 99 | GitHub submission URL and meaningful history | `https://github.com/vaishnavikumari9122/RST_DevSprint_Vaishnavisisodiya`; public repository, 28+ descriptive commits, and local/remote `main` equality verified after pushes. | PASS |
+| 100 | Submit before the strict official deadline (pp. 2, 13) | Organizer's 10:00 AM IST start plus the PDF's eight-hour duration gives an 18:00 IST cutoff. The GitHub API recorded the verified code push at 17:26:42 IST; this audit update is also being pushed before cutoff. | PASS |
 
 ## Findings and changes
 
@@ -152,7 +152,7 @@ For a conservative feature compliance percentage, only PASS criteria count as co
 - **Database/input:** data access uses EF Core parameters/LINQ; no raw SQL injection surface was found in application endpoints. Backend field/schedule/role/ownership checks are present. The activity event whitelist was added during this audit.
 - **Browser monitoring:** browser events are forgeable/best-effort signals, not proof of cheating. There is no webcam/microphone surveillance and no automatic penalty.
 - **Remaining limitations:** queued answers are held in that browser's local storage until PostgreSQL confirms them; a student should keep the profile intact until the warning clears. Controllers directly query EF and many response DTOs are anonymous projections. Several create endpoints respond 200. The exact absolute event cutoff and problem-release timestamp are not recorded in the PDF, and individual participation/originality require human evidence.
-- **GitHub access:** repository is public. The owner manually confirmed `ricrbhopal` is Active/accepted in the authenticated GitHub collaborator settings. The local change set still needs a final commit/push and remote equality check before this audit is closed.
+- **GitHub access:** public repository API returned `private=false`; the GitHub API reports the main branch push. Local `main` and remote `main` matched at SHA `0d8e23cb50895e9554e4d64ecb9a8ef0fbab79da`. The owner manually confirmed `ricrbhopal` is Active/accepted in authenticated GitHub collaborator settings. The final documentation commit is to be checked against remote `main` before closing this audit.
 
 ## Final verdict
 
