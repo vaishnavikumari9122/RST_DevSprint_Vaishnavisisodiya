@@ -235,3 +235,18 @@ The current browser run uses the three local demo roles. It covers user, questio
 **Viva: Why group by AttemptId as well as student and exam?** A student can retry or have multiple attempts for an exam. Including the attempt ID keeps each attempt's activity counts separate.
 
 **Viva: Where do Copy and Paste totals come from?** The API runs grouped conditional counts against saved PostgreSQL activity records and returns those counts to React.
+
+### Risk review, timeline, live monitoring and analytics
+
+- `CoreController.ActivitySummary` calculates a 0–100 review score on the server. Copy and Paste combine as `min(35, (Copy + Paste) × 3)`. Tab Switching, Focus Loss and Fullscreen Exit are related signals, so the attention score uses only their largest count: `min(45, max(counts) × 9)`. Right Click contributes `min(20, count × 5)`. Low is 0–29, Medium 30–59 and High 60–100.
+- A risk category recommends context review only. It never declares cheating, blocks an attempt, or changes examination marks.
+- The activity timeline reads persisted events from `/api/activity`, newest first. Student, exam, event-type and attempt dropdowns combine to filter the list. Event descriptions and local-time timestamps help examiners read the UTC records.
+- `MonitoringHub` uses JWT authentication. Examiners join only their own exam monitor group; students join only their own active attempt and send a heartbeat every 15 seconds. The server considers presence fresh for 45 seconds. Student answer saves and activity records broadcast SignalR events; the monitor also refreshes a database snapshot every 15 seconds as a fallback.
+- Automatic reconnect rejoins only after the server rechecks ownership. Presence is temporary memory state; persistent exam, deadline, answer, result and activity data remains in PostgreSQL.
+- `/api/analytics` aggregates actual exam assignments, attempts, results and activity records. React draws horizontal bars from those returned values; the browser does not invent chart data.
+
+**Viva: Why use `max` across tab, focus and fullscreen events?** Those signals can all happen because a student leaves the exam window once. Taking only the largest count reduces double counting of one correlated action.
+
+**Viva: What does a High risk score mean?** It asks an examiner to review the saved timeline and context. It is not a verdict, and it cannot reduce marks.
+
+**Viva: Why does the app refresh a monitoring snapshot if it has SignalR?** SignalR delivers quick updates, while a periodic API snapshot helps the view recover after a network interruption or reconnect.

@@ -21,7 +21,11 @@ The original competition PDF was not found in the checked workspace or attachmen
 | Automatic evaluation and one result per attempt | Server-side correct-answer comparison; unanswered answers score zero; DB unique index on result attempt ID | Implemented. |
 | Result publication and visibility | Examiner/admin publish toggle; student result query filters to published exams | Implemented. |
 | Browser activity events, warnings and per-attempt counts | Client records tab visibility, focus, fullscreen, copy, paste and context-menu events; student sees a review notice; `/api/activity/summary` groups and counts PostgreSQL records by student, exam and attempt | Implemented. Examiner rows show total plus Copy, Paste, Tab Switching, Fullscreen Exit, Focus Loss and Right Click. Signals are not proof of misconduct. |
-| Role dashboards and participation | Database dashboard API provides counts; exam list shows assigned and attempted counts; examiner metrics and logs are scoped to owned exams | Implemented. The dashboard uses summary cards rather than a separate charting package. |
+| Explainable proctoring risk | Backend calculates 0–100 scores with Low/Medium/High categories and a per-attempt points breakdown | Implemented as human-review guidance only. Copy/Paste share one bucket; related tab/focus/fullscreen events use the maximum count. Scores never affect marks or declare misconduct. |
+| Student activity timeline | `/api/activity` supplies event timestamps, descriptions, student, exam and attempt; React offers student, exam, event and attempt filters | Implemented; examiner results remain ownership-scoped. |
+| Role dashboards and participation | Database dashboard API provides counts; exam list shows assigned and attempted counts; examiner metrics and logs are scoped to owned exams | Implemented. |
+| Real-time examination monitoring | Authenticated SignalR hub, owner-checked exam groups, student attempt validation, 15-second heartbeat and live activity/progress/presence/finalization events | Implemented and browser/API checked; reconnects rejoin after authorization. Presence is in-memory and expires after 45 seconds without heartbeat. |
+| Database-backed analytics | `/api/analytics` returns activity distribution, risk categories, per-exam completion, and pass/fail counts | Implemented from PostgreSQL aggregates and shown as responsive charts. |
 
 ## Technical and submission requirements
 
@@ -29,11 +33,12 @@ The original competition PDF was not found in the checked workspace or attachmen
 |---|---|---|
 | .NET 8 C# backend, EF Core and PostgreSQL | `backend/ExamSphere.Api.csproj`, `AppDbContext`, Npgsql configuration and migrations | Implemented; React/Vite is frontend tooling only. |
 | React student and management interfaces | `frontend/src/App.tsx`, shared responsive stylesheet | Implemented. Browser audit is included in `frontend/scripts/e2e-audit.mjs`. |
+| Authenticated live-monitor transport | ASP.NET Core SignalR hub and compatible `@microsoft/signalr` 8.x client | Implemented; JWT authentication, role checks and ownership checks are enforced server-side. |
 | API documentation and Swagger | `docs/API-DOCUMENTATION.md`, `/swagger` | Implemented. |
 | Postman collection | `postman/ExamSphere.postman_collection.json` | Implemented; ordered collection captures created IDs/times and tests successful requests, role denials, invalid input, out-of-window starts and finalized attempts. |
 | ER diagram and architecture | `docs/ER-DIAGRAM.md`, `docs/ARCHITECTURE.md` | Implemented. |
 | README, run guide, demo account and learning notes | `README.md`, `docs/HOW-TO-RUN.md`, `docs/LEARNING-NOTES.md` | Implemented. Seed password is a local development convenience and must be changed for deployment. |
-| Screenshots | `docs/screenshots/` | Updated by the E2E script for dashboard, exam list and live attempt. |
+| Screenshots | `docs/screenshots/` | Includes refreshed Chromium captures of the clean demo's activity counts, risk timeline, live monitoring and database-backed analytics. |
 | Public GitHub repository, collaborator, incremental commits | Existing configured remote and commit history | Previously verified in the project session. Recheck repository settings if collaborator status changed since then. |
 | Secrets excluded | Environment-variable configuration; `backend/appsettings.json` contains no database/JWT secret | No committed production secret found in reviewed configuration. Demo credentials are intentionally seeded for local demonstration only. |
 
@@ -45,12 +50,17 @@ Final verification completed on 15 Dec 2026:
 - `npm run build`: passed (TypeScript check and Vite production build).
 - `npm run test:e2e`: passed in Chromium. It exercised Administrator/Examiner/Student access, edit controls, examiner exam ownership, exam assignment and publication, optional-duration deadline behavior, safe student question payloads, answer save and reload recovery, browser activity review, result hiding/publication, and mobile-width overflow.
 - The browser regression now also creates three Copy and two Paste records for one attempt, reads the examiner's per-attempt summary and checks that the visible row displays Total 5, Copy 3, Paste 2, and zero for the other event types.
+- Browser regression also verifies the risk score/breakdown, combined timeline filters, non-owner/Student authorization denials, examiner SignalR connection, progress and analytics charts against returned database values.
 - The browser test closed a one-minute attempt's browser, waited past the deadline, then confirmed automatic result creation, late-answer rejection (409) and duplicate-submit rejection (409).
 - Browser console errors and failed requests: none during the successful run.
 - The Postman collection completed 44 requests and 58 assertions with zero failures, including an exam start rejected before its scheduled window.
 - A separate live API check submitted an attempt with no saved answers and received a score of 0/2; the temporary exam and result were removed afterward.
 - The new activity summary was checked in Chromium against PostgreSQL records: one student's attempt displayed **Total 5, Copy 3, Paste 2** and zero for the other four event types. A direct PostgreSQL query for that attempt returned exactly three `Copy` and two `Paste` rows. The screenshot is `docs/screenshots/examiner-activity-counts.png`.
+- A separate live SignalR smoke test connected an examiner and student, received Online/Offline broadcasts, verified the Student could not join an examiner group, and checked server presence. A browser interaction verified answer progress updates from 0% to 100% over SignalR.
+- Analytics API/browser checks matched actual aggregates: Copy 3, Paste 2, one Low-risk attempt, and database-backed exam completion values.
 - Swagger returned HTTP 200; `npm run build` passed; Postman collection parsed as valid JSON.
-- Temporary regression rows were removed. One clearly titled `Examiner Activity Count Demo` exam/attempt and its five requested activity rows remain in the local database so the screenshot and examiner demo are reproducible. PostgreSQL currently contains the three seeded users, the original seeded exam plus this demo exam, one open demo attempt, and exactly five activity rows for it.
+- Temporary browser/Postman regression rows are removed. The local PostgreSQL database retains the three seeded users, the original seed exam, and the clearly titled `Examiner Activity Count Demo` with its one submitted attempt/result and five activity records (exactly three Copy and two Paste) for repeatable demonstration.
+- Final database check after cleanup: 3 users, 2 exams, 1 attempt, and 5 activity records; the retained demo attempt has exactly Copy=3 and Paste=2.
+- Final screenshots were captured from the running Chromium app after cleanup; the analytics capture shows 5 events, 2 exams, and 1 published result, matching the persisted demo database.
 
 Run `npm run test:e2e` from `frontend/` with the API and Vite server running to replay the browser workflow. The test uses the three seeded local roles and creates temporary exams in the configured development database.

@@ -16,7 +16,9 @@ Online examination and browser activity review platform built for the RST DevSpr
 - Scheduled and assigned exams, server UTC availability checks
 - Student attempts, saved answers, refresh restore, browser review signals
 - Deadline background worker, MCQ evaluation, result publication
-- Database-backed dashboard counts and activity review
+- Database-backed activity counts per student/exam/attempt, plus explainable 0–100 review risk scores
+- Filterable activity timeline, role-scoped SignalR live monitoring and reconnect-aware presence
+- PostgreSQL-backed activity, risk, exam-completion and pass/fail charts
 
 ## Database
 
@@ -44,6 +46,8 @@ Requirements: .NET 8 SDK, PostgreSQL 16, and Node.js/npm for React tooling. Star
 
 Swagger UI is available at `http://localhost:5080/swagger`. Endpoint details, roles, and request examples are in [docs/API-DOCUMENTATION.md](docs/API-DOCUMENTATION.md). The ordered [Postman collection](postman/ExamSphere.postman_collection.json) contains 44 success and rejection scenarios for authentication, role authorization, user and subject management, MCQs, scheduling, attempts, results, activity, and dashboards. Run the collection from the first request; it uses the local development seed accounts and creates test records.
 
+The React SignalR client uses `@microsoft/signalr` 8.x; the ASP.NET Core 8 server provides the hub runtime.
+
 ## Screenshots
 
 | Administrator dashboard | Examiner exam workflow | Student live attempt |
@@ -51,6 +55,10 @@ Swagger UI is available at `http://localhost:5080/swagger`. Endpoint details, ro
 | ![Administrator dashboard](docs/screenshots/dashboard-admin.png) | ![Examiner exam workflow](docs/screenshots/examiner-exams.png) | ![Student live attempt](docs/screenshots/student-attempt.png) |
 
 The examiner monitoring view groups persisted browser events by student, examination and attempt: ![Examiner activity counts](docs/screenshots/examiner-activity-counts.png)
+
+The activity page also shows the transparent risk breakdown and filtered event timeline: ![Risk review and activity timeline](docs/screenshots/examiner-monitoring-risk-timeline.png)
+
+Risk review, live connection state, answer progress and database-backed analytics: ![Examiner live monitoring](docs/screenshots/examiner-live-monitoring.png) ![Examiner analytics](docs/screenshots/examiner-analytics.png)
 
 ## Future improvements
 

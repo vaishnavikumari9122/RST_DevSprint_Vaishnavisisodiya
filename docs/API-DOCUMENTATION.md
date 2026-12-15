@@ -27,6 +27,12 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 | GET | `/api/activity` | Administrator or Examiner | Review logs |
 | GET | `/api/activity/summary` | Administrator or Examiner | Count recorded events by student, exam and attempt; examiner scope is limited to owned exams |
 | GET | `/api/dashboard` | Administrator or Examiner | Database-backed counts |
+| GET | `/api/monitoring/exams` | Administrator or Examiner | List exams available for live monitoring |
+| GET | `/api/monitoring/exams/{examId}` | Administrator or owning Examiner | Assignment, active/submitted state, connection status, answer progress and server deadline |
+| GET | `/api/analytics` | Administrator or Examiner | Role-scoped PostgreSQL activity, risk, completion and result aggregates |
+| SignalR | `/hubs/monitoring` | Authenticated; hub methods enforce role and ownership | Live activity, progress, presence and finalization events |
+
+The SignalR hub accepts a JWT in the `access_token` query parameter only on `/hubs/monitoring` for WebSocket authentication. Examiners/admins call `JoinExam`; students call `JoinAttempt` and `Heartbeat` for their own active attempt. Live messages include `ActivityRecorded`, `ProgressChanged`, `PresenceChanged` and `AttemptFinalized`. Browser clients reconnect automatically and rejoin only after the hub revalidates authorization.
 
 Example login request:
 
