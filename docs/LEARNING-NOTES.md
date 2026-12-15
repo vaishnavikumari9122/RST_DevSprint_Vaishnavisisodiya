@@ -156,8 +156,10 @@ A. Concurrent requests can race. The database provides the final guarantee even 
 
 - `CoreController.Users` lets an examiner list student accounts for assignment. It filters the query to the Student role.
 - `CoreController.Exams` filters examiner lists to exams created by the signed-in examiner.
+- `AddExam` validates that selected questions belong to the subject, marks fit the exam total, durations are positive and assignees have the Student role.
 - `UpdateUser` updates email, role and active status. `Deactivate` blocks future logins.
 - `PublishResults` controls when students see scores.
+- Result responses include percentage computed from earned marks and total marks.
 - `CoreController.Dashboard` filters by examiner ownership, counts assigned participation and groups real results/activity signals.
 - `Seed.RunAsync` creates a small active demo exam assigned to the demo student.
 - `docs/screenshots/login.png` is a browser capture of the running sign-in page.
@@ -173,6 +175,7 @@ The API was exercised using HTTP requests against the running WSL service. These
 5. Student question JSON did not include a `correct` field.
 6. Manual submission calculated `2/4` for the integration sample and returned pass/fail.
 7. Repeat submission returned 409.
+7a. A fresh final build accepted a valid exam, rejected a passing score above the total, and returned a computed 100% result for a correct answer.
 8. A one-minute attempt was finalized by the background worker after its deadline. The check queried the server after expiry; no browser request was needed to trigger finalization.
 9. Student results remained hidden before publication and appeared after the examiner published them.
 10. Activity event was stored for an active attempt.
@@ -181,6 +184,7 @@ The API was exercised using HTTP requests against the running WSL service. These
 13. Backend build succeeded with zero warnings/errors. React production build succeeded.
 14. Student exam cards include the examiner's instructions. The live attempt question chips jump to a question and show answered/open state.
 15. Dashboard cards display role-specific counts from the dashboard API. Examiners and administrators can publish or hide exams/results from the exam list.
+16. Temporary integration exams, attempts, results and activity rows were removed after verification. The local database now contains the development seed exam for a clean demo.
 
 ### Viva
 
