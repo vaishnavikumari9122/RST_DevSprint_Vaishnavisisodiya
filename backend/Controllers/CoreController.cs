@@ -1,15 +1,17 @@
 using System.Security.Claims;
 using ExamSphere.Api.Data;
+using ExamSphere.Api.Hubs;
 using ExamSphere.Api.Models;
 using ExamSphere.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace ExamSphere.Api.Controllers;
 [ApiController, Authorize, Route("api")]
-public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, AttemptFinalizer finalizer) : ControllerBase
+public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, AttemptFinalizer finalizer, IHubContext<MonitoringHub> monitorHub) : ControllerBase
 {
     Guid Me => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     public record UserDto(string Email, string Password, string Role);
@@ -54,11 +56,35 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
     [HttpGet("student/exams"), Authorize(Roles = "Student")] public async Task<IActionResult> StudentExams() => Ok(await db.ExamAssignments.Where(a => a.StudentId == Me && a.Exam!.IsPublished).Select(a => new { id = a.ExamId, a.Exam!.Title, a.Exam.Description, a.Exam.StartsUtc, a.Exam.EndsUtc, a.Exam.DurationMinutes, attempt = db.ExamAttempts.Where(x => x.ExamId == a.ExamId && x.StudentId == Me).OrderByDescending(x => x.StartedUtc).Select(x => new { id = x.Id, x.DeadlineUtc, x.SubmittedUtc }).FirstOrDefault() }).ToListAsync());
     [HttpPost("exams/{id:int}/start"), Authorize(Roles = "Student")] public async Task<IActionResult> Start(int id) { var e = await db.Exams.Include(x => x.Questions).ThenInclude(q => q.Question).SingleOrDefaultAsync(x => x.Id == id && x.IsPublished); var now = DateTime.UtcNow; if (e == null || !await db.ExamAssignments.AnyAsync(a => a.ExamId == id && a.StudentId == Me)) return NotFound(); if (now < e.StartsUtc || now >= e.EndsUtc) return BadRequest("Exam is outside its scheduled window."); var existing = await db.ExamAttempts.Include(a => a.Answers).FirstOrDefaultAsync(a => a.ExamId == id && a.StudentId == Me && a.SubmittedUtc == null); if (existing != null) { if (existing.DeadlineUtc <= now) { await finalizer.FinalizeAsync(existing, now); return BadRequest("Attempt expired."); } return Ok(new { id = existing.Id, deadlineUtc = existing.DeadlineUtc, answers = existing.Answers.Select(x => new { questionId = x.QuestionId, choice = x.Choice }), questions = e.Questions.Select(q => new { id = q.QuestionId, text = q.Question!.Text, options = new[] { q.Question.A, q.Question.B, q.Question.C, q.Question.D }, marks = q.Question.Marks }) }); } var deadline = e.DurationMinutes.HasValue ? new[] { e.EndsUtc, now.AddMinutes(e.DurationMinutes.Value) }.Min() : e.EndsUtc; var a = new ExamAttempt { ExamId = id, StudentId = Me, StartedUtc = now, DeadlineUtc = deadline }; db.ExamAttempts.Add(a); await db.SaveChangesAsync(); return Ok(new { id = a.Id, deadlineUtc = deadline, questions = e.Questions.Select(q => new { id = q.QuestionId, text = q.Question!.Text, options = new[] { q.Question.A, q.Question.B, q.Question.C, q.Question.D }, marks = q.Question.Marks }) }); }
     [HttpGet("attempts/{id:guid}")][Authorize(Roles = "Student")] public async Task<IActionResult> Restore(Guid id) { var a = await db.ExamAttempts.Include(x => x.Exam)!.ThenInclude(e => e!.Questions).ThenInclude(q => q.Question).Include(x => x.Answers).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); if (a == null) return NotFound(); if (a.SubmittedUtc == null && a.DeadlineUtc <= DateTime.UtcNow) { await finalizer.FinalizeAsync(a, DateTime.UtcNow); return BadRequest("Attempt expired and finalized."); } return Ok(new { id = a.Id, a.DeadlineUtc, a.SubmittedUtc, questions = a.Exam!.Questions.Select(q => new { id = q.QuestionId, text = q.Question!.Text, options = new[] { q.Question.A, q.Question.B, q.Question.C, q.Question.D } }), answers = a.Answers.Select(x => new { questionId = x.QuestionId, choice = x.Choice, updatedUtc = x.UpdatedUtc }) }); }
-    [HttpPut("attempts/{id:guid}/answers/{qid:int}"), Authorize(Roles = "Student")] public async Task<IActionResult> Answer(Guid id, int qid, AnswerDto d) { var a = await db.ExamAttempts.Include(x => x.Exam)!.ThenInclude(e => e!.Questions).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); var now = DateTime.UtcNow; if (a == null) return NotFound(); if (a.SubmittedUtc != null || now >= a.DeadlineUtc) { await finalizer.FinalizeAsync(a, now); return Conflict("Attempt is finalized or expired."); } if (!"ABCD".Contains(char.ToUpperInvariant(d.Choice)) || !a.Exam!.Questions.Any(q => q.QuestionId == qid)) return BadRequest(); var ans = await db.StudentAnswers.SingleOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == qid); if (ans == null) db.StudentAnswers.Add(new StudentAnswer { AttemptId = id, QuestionId = qid, Choice = char.ToUpperInvariant(d.Choice), UpdatedUtc = now }); else { ans.Choice = char.ToUpperInvariant(d.Choice); ans.UpdatedUtc = now; } await db.SaveChangesAsync(); return Ok(new { saved = true, serverUtc = now }); }
+    [HttpPut("attempts/{id:guid}/answers/{qid:int}"), Authorize(Roles = "Student")] public async Task<IActionResult> Answer(Guid id, int qid, AnswerDto d) { var a = await db.ExamAttempts.Include(x => x.Exam)!.ThenInclude(e => e!.Questions).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); var now = DateTime.UtcNow; if (a == null) return NotFound(); if (a.SubmittedUtc != null || now >= a.DeadlineUtc) { await finalizer.FinalizeAsync(a, now); return Conflict("Attempt is finalized or expired."); } if (!"ABCD".Contains(char.ToUpperInvariant(d.Choice)) || !a.Exam!.Questions.Any(q => q.QuestionId == qid)) return BadRequest(); var ans = await db.StudentAnswers.SingleOrDefaultAsync(x => x.AttemptId == id && x.QuestionId == qid); if (ans == null) db.StudentAnswers.Add(new StudentAnswer { AttemptId = id, QuestionId = qid, Choice = char.ToUpperInvariant(d.Choice), UpdatedUtc = now }); else { ans.Choice = char.ToUpperInvariant(d.Choice); ans.UpdatedUtc = now; } await db.SaveChangesAsync(); var answered = await db.StudentAnswers.Where(x => x.AttemptId == id).Select(x => x.QuestionId).Distinct().CountAsync(); await monitorHub.Clients.Group(MonitoringHub.MonitorGroup(a.ExamId)).SendAsync("ProgressChanged", new { attemptId = id, studentId = a.StudentId, answeredQuestions = answered, totalQuestions = a.Exam.Questions.Count, occurredUtc = now }, HttpContext.RequestAborted); return Ok(new { saved = true, serverUtc = now }); }
     [HttpPost("attempts/{id:guid}/submit"), Authorize(Roles = "Student")] public async Task<IActionResult> Submit(Guid id) { var a = await db.ExamAttempts.Include(x => x.Exam).SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me); if (a == null) return NotFound(); if (a.SubmittedUtc != null) return Conflict("Already submitted."); await finalizer.FinalizeAsync(a, DateTime.UtcNow); var r = await db.ExamResults.SingleAsync(r => r.AttemptId == id); return Ok(new { r.AttemptId, r.ExamId, r.Marks, r.TotalMarks, percentage = r.TotalMarks == 0 ? 0 : Math.Round(100.0 * r.Marks / r.TotalMarks, 2), r.Passed, r.PublishedUtc }); }
     [HttpGet("results"), Authorize] public async Task<IActionResult> Results() { var q = db.ExamResults.Include(r => r.Attempt).ThenInclude(a => a!.Exam).AsQueryable(); if (User.IsInRole("Student")) q = q.Where(r => r.StudentId == Me && r.Attempt!.Exam!.ResultsPublished); else if (User.IsInRole("Examiner")) q = q.Where(r => r.Attempt!.Exam!.ExaminerId == Me); return Ok(await q.Select(r => new { r.ExamId, r.StudentId, r.Marks, r.TotalMarks, percentage = r.TotalMarks == 0 ? 0 : Math.Round(100.0 * r.Marks / r.TotalMarks, 2), r.Passed, r.PublishedUtc }).ToListAsync()); }
-    [HttpPost("attempts/{id:guid}/activity"), Authorize(Roles = "Student")] public async Task<IActionResult> Activity(Guid id, [FromBody] string eventType) { var a = await db.ExamAttempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me && x.SubmittedUtc == null && x.DeadlineUtc > DateTime.UtcNow); if (a == null) return NotFound(); db.ActivityLogs.Add(new ActivityLog { AttemptId = id, ExamId = a.ExamId, StudentId = Me, EventType = eventType, OccurredUtc = DateTime.UtcNow }); await db.SaveChangesAsync(); return Ok(); }
-    [HttpGet("activity"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> ActivityLogs() { var q = db.ActivityLogs.AsQueryable(); if (User.IsInRole("Examiner")) q = q.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me)); return Ok(await q.OrderByDescending(a => a.OccurredUtc).Take(500).Join(users.Users, a => a.StudentId, u => u.Id, (a, u) => new { a.Id, a.ExamId, a.StudentId, studentEmail = u.Email, a.AttemptId, a.EventType, a.OccurredUtc }).ToListAsync()); }
+    [HttpPost("attempts/{id:guid}/activity"), Authorize(Roles = "Student")] public async Task<IActionResult> Activity(Guid id, [FromBody] string eventType) { var a = await db.ExamAttempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId == Me && x.SubmittedUtc == null && x.DeadlineUtc > DateTime.UtcNow); if (a == null) return NotFound(); var occurredUtc = DateTime.UtcNow; db.ActivityLogs.Add(new ActivityLog { AttemptId = id, ExamId = a.ExamId, StudentId = Me, EventType = eventType, OccurredUtc = occurredUtc }); await db.SaveChangesAsync(); await monitorHub.Clients.Group(MonitoringHub.MonitorGroup(a.ExamId)).SendAsync("ActivityRecorded", new { examId = a.ExamId, attemptId = a.Id, studentId = Me, studentEmail = User.FindFirstValue(ClaimTypes.Email), eventType, occurredUtc }, HttpContext.RequestAborted); return Ok(); }
+    [HttpGet("activity"), Authorize(Roles = "Administrator,Examiner")]
+    public async Task<IActionResult> ActivityLogs()
+    {
+        var query = db.ActivityLogs.AsQueryable();
+        if (User.IsInRole("Examiner"))
+            query = query.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me));
+
+        var events = await query.OrderByDescending(a => a.OccurredUtc).Take(500)
+            .Join(users.Users, activity => activity.StudentId, user => user.Id,
+                (activity, user) => new { activity, studentEmail = user.Email })
+            .Join(db.Exams, item => item.activity.ExamId, exam => exam.Id,
+                (item, exam) => new
+                {
+                    item.activity.Id,
+                    item.activity.ExamId,
+                    item.activity.StudentId,
+                    item.studentEmail,
+                    examTitle = exam.Title,
+                    item.activity.AttemptId,
+                    item.activity.EventType,
+                    item.activity.OccurredUtc
+                })
+            .ToListAsync();
+        return Ok(events);
+    }
     [HttpGet("activity/summary"), Authorize(Roles = "Administrator,Examiner")]
     public async Task<IActionResult> ActivitySummary()
     {
@@ -92,20 +118,42 @@ public sealed class CoreController(AppDbContext db, UserManager<AppUser> users, 
         var examTitles = await db.Exams.Where(e => examIds.Contains(e.Id))
             .ToDictionaryAsync(e => e.Id, e => e.Title);
 
-        return Ok(summaries.Select(a => new
+        return Ok(summaries.Select(a =>
         {
-            a.StudentId,
-            studentEmail = studentEmails.GetValueOrDefault(a.StudentId, "Unknown student"),
-            a.ExamId,
-            examTitle = examTitles.GetValueOrDefault(a.ExamId, "Unknown examination"),
-            a.AttemptId,
-            a.TotalActivities,
-            a.Copy,
-            a.Paste,
-            a.TabSwitching,
-            a.FullscreenExit,
-            a.FocusLoss,
-            a.RightClick
+            // Copy/paste are one clipboard signal; tab/focus/fullscreen may be correlated, so only
+            // the largest count in that group contributes. These are review priorities, not guilt.
+            var clipboardPoints = Math.Min(35, (a.Copy + a.Paste) * 3);
+            var attentionEvents = Math.Max(a.TabSwitching, Math.Max(a.FocusLoss, a.FullscreenExit));
+            var attentionPoints = Math.Min(45, attentionEvents * 9);
+            var rightClickPoints = Math.Min(20, a.RightClick * 5);
+            var riskScore = Math.Min(100, clipboardPoints + attentionPoints + rightClickPoints);
+            var riskCategory = riskScore >= 60 ? "High" : riskScore >= 30 ? "Medium" : "Low";
+            var recommendation = riskCategory switch
+            {
+                "High" => "Review the activity timeline and attempt context with the student before taking any action.",
+                "Medium" => "Review the timeline for context; this score is not evidence of misconduct.",
+                _ => "No elevated activity pattern; retain normal review procedures."
+            };
+
+            return new
+            {
+                a.StudentId,
+                studentEmail = studentEmails.GetValueOrDefault(a.StudentId, "Unknown student"),
+                a.ExamId,
+                examTitle = examTitles.GetValueOrDefault(a.ExamId, "Unknown examination"),
+                a.AttemptId,
+                a.TotalActivities,
+                a.Copy,
+                a.Paste,
+                a.TabSwitching,
+                a.FullscreenExit,
+                a.FocusLoss,
+                a.RightClick,
+                riskScore,
+                riskCategory,
+                examinerReviewRecommendation = recommendation,
+                riskBreakdown = new { clipboardPoints, attentionPoints, rightClickPoints }
+            };
         }));
     }
     [HttpGet("dashboard"), Authorize(Roles = "Administrator,Examiner")] public async Task<IActionResult> Dashboard() { var exams = db.Exams.AsQueryable(); var logs = db.ActivityLogs.AsQueryable(); if (User.IsInRole("Examiner")) { exams = exams.Where(e => e.ExaminerId == Me); logs = logs.Where(a => db.Exams.Any(e => e.Id == a.ExamId && e.ExaminerId == Me)); } var now = DateTime.UtcNow; var results = db.ExamResults.AsQueryable(); if (User.IsInRole("Examiner")) results = results.Where(r => db.Exams.Any(e => e.Id == r.ExamId && e.ExaminerId == Me)); return Ok(new { students = User.IsInRole("Administrator") ? (await users.GetUsersInRoleAsync("Student")).Count : await db.ExamAssignments.Where(a => exams.Any(e => e.Id == a.ExamId)).Select(a => a.StudentId).Distinct().CountAsync(), examiners = User.IsInRole("Administrator") ? (int?)(await users.GetUsersInRoleAsync("Examiner")).Count : null, totalExams = await exams.CountAsync(), upcoming = await exams.CountAsync(e => e.StartsUtc > now), active = await exams.CountAsync(e => e.StartsUtc <= now && e.EndsUtc > now), completed = await exams.CountAsync(e => e.EndsUtc <= now), participation = await db.ExamAttempts.CountAsync(a => exams.Any(e => e.Id == a.ExamId)), results = await results.CountAsync(), passed = await results.CountAsync(r => r.Passed), failed = await results.CountAsync(r => !r.Passed), activity = await logs.CountAsync(), tabSwitches = await logs.CountAsync(a => a.EventType == "TabSwitch"), fullscreenExits = await logs.CountAsync(a => a.EventType == "FullscreenExit"), copyPaste = await logs.CountAsync(a => a.EventType == "Copy" || a.EventType == "Paste") }); }
