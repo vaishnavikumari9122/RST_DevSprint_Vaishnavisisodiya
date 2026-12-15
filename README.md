@@ -40,7 +40,9 @@ Start the frontend with `cd frontend && npm install && npm run dev`. The backend
 
 ## Screenshots
 
-Capture the login, dashboard and active attempt screens from the running local demo before competition submission.
+![ExamSphere sign-in](docs/screenshots/login.png)
+
+This screenshot was captured from the running local frontend.
 
 ## Future improvements
 

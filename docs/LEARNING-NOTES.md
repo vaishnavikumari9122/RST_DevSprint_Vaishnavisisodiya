@@ -150,3 +150,40 @@ A. Concurrent requests can race. The database provides the final guarantee even 
 
 **Q. Why save every answer immediately?** A refresh or network interruption should not discard the latest server-accepted choice.
 
+## Milestone 4 — ownership, publication and demo readiness
+
+### Additional code changes
+
+- `CoreController.Users` lets an examiner list student accounts for assignment. It filters the query to the Student role.
+- `CoreController.Exams` filters examiner lists to exams created by the signed-in examiner.
+- `UpdateUser` updates email, role and active status. `Deactivate` blocks future logins.
+- `PublishResults` controls when students see scores.
+- `Seed.RunAsync` creates a small active demo exam assigned to the demo student.
+- `docs/screenshots/login.png` is a browser capture of the running sign-in page.
+
+### Test flow and findings
+
+The API was exercised using HTTP requests against the running WSL service. These are manual integration checks, not an automated test suite.
+
+1. Correct demo password returned a JWT. Wrong password returned 401.
+2. Student access to admin user management returned 403.
+3. Assigned exam started inside its time window. Future and ended windows both returned 400.
+4. Student answer save was visible through the restore endpoint after refresh.
+5. Student question JSON did not include a `correct` field.
+6. Manual submission calculated `2/4` for the integration sample and returned pass/fail.
+7. Repeat submission returned 409.
+8. A one-minute attempt was finalized by the background worker after its deadline. The check queried the server after expiry; no browser request was needed to trigger finalization.
+9. Student results remained hidden before publication and appeared after the examiner published them.
+10. Activity event was stored for an active attempt.
+11. Admin and examiner dashboard values came from PostgreSQL. Examiner data was limited to their own exams.
+12. Swagger returned 200. The Postman collection parses as valid JSON and contains 17 requests.
+13. Backend build succeeded with zero warnings/errors. React production build succeeded.
+
+### Viva
+
+**Q. How does an examiner assign students?** The examiner receives only student account IDs from the role-filtered users endpoint and sends those IDs with exam creation.
+
+**Q. What happens if the exam page closes after the deadline?** The server worker checks the database every five seconds and finalizes expired attempts independently of the browser.
+
+**Q. Does a tab switch prove cheating?** No. The event is a best-effort review signal only.
+
