@@ -190,3 +190,7 @@ The API was exercised using HTTP requests against the running WSL service. These
 
 **Q. Does a tab switch prove cheating?** No. The event is a best-effort review signal only.
 
+### Readability pass
+
+The C# solution was formatted with `dotnet format whitespace`. It only adjusts indentation and spacing, which makes controller and service methods easier to walk through during a viva. The solution rebuilt with zero warnings and zero errors afterward.
+
