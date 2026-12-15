@@ -158,6 +158,7 @@ A. Concurrent requests can race. The database provides the final guarantee even 
 - `CoreController.Exams` filters examiner lists to exams created by the signed-in examiner.
 - `UpdateUser` updates email, role and active status. `Deactivate` blocks future logins.
 - `PublishResults` controls when students see scores.
+- `CoreController.Dashboard` filters by examiner ownership, counts assigned participation and groups real results/activity signals.
 - `Seed.RunAsync` creates a small active demo exam assigned to the demo student.
 - `docs/screenshots/login.png` is a browser capture of the running sign-in page.
 
@@ -179,6 +180,7 @@ The API was exercised using HTTP requests against the running WSL service. These
 12. Swagger returned 200. The Postman collection parses as valid JSON and contains 17 requests.
 13. Backend build succeeded with zero warnings/errors. React production build succeeded.
 14. Student exam cards include the examiner's instructions. The live attempt question chips jump to a question and show answered/open state.
+15. Dashboard cards display role-specific counts from the dashboard API. Examiners and administrators can publish or hide exams/results from the exam list.
 
 ### Viva
 
