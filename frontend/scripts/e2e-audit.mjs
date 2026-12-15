@@ -63,11 +63,16 @@ async function createExam(title, durationMinutes, studentId, examinerToken) {
   await page.getByPlaceholder('Description').fill('Browser workflow verification')
   await page.locator('input[type="datetime-local"]').nth(0).fill(await localInput(-2))
   await page.locator('input[type="datetime-local"]').nth(1).fill(await localInput(durationMinutes === 1 ? 8 : 30))
-  await page.locator('input[type="number"]').nth(0).fill(String(durationMinutes))
+  if (durationMinutes === null) await page.locator('input[type="number"]').nth(0).fill('')
+  else await page.locator('input[type="number"]').nth(0).fill(String(durationMinutes))
   await page.locator('input[type="number"]').nth(1).fill('0')
   await page.locator('select[multiple]').nth(0).selectOption(String(question.id))
   await page.locator('select[multiple]').nth(1).selectOption(studentId)
+  const createResponsePromise = page.waitForResponse(response => response.url().endsWith('/exams') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Create examination' }).click()
+  const createResponse = await createResponsePromise
+  assert.equal(createResponse.status(), 200, 'exam form accepts valid configuration')
+  if (durationMinutes === null) assert.equal(createResponse.request().postDataJSON().durationMinutes, null, 'blank duration is sent as null')
   await page.getByText('Examination created as a draft.').waitFor()
   const row = page.locator('.exam-row').filter({ hasText: title })
   await row.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -120,9 +125,13 @@ try {
 
   const normalTitle = `Browser Exam ${suffix}`
   const { question } = await createExam(normalTitle, 15, student.id, examinerToken)
+  const noDurationTitle = `Browser Exam No Duration ${suffix}`
+  await createExam(noDurationTitle, null, student.id, examinerToken)
   const exams = JSON.parse((await apiAs(examinerToken, '/exams')).text)
   const exam = exams.find(item => item.title === normalTitle)
+  const noDurationExam = exams.find(item => item.title === noDurationTitle)
   assert.ok(exam?.isPublished, 'exam published by examiner')
+  assert.ok(noDurationExam?.isPublished, 'exam with no per-attempt duration is published')
   const allUsers = await apiAs(examinerToken, '/users')
   assert.equal(JSON.parse(allUsers.text).some(user => user.email === 'admin@examsphere.local'), false, 'examiner user list is limited to students')
   await page.screenshot({ path: '../docs/screenshots/examiner-exams.png', fullPage: true })
@@ -174,9 +183,21 @@ try {
   await page.locator('.tr').filter({ hasText: `Exam #${exam.id}` }).getByText(/\d+\/\d+ · \d+\.?\d*%/).waitFor()
   console.log('PASS: manual submission and result hidden until examiner publication')
 
-  const shortTitle = `Closing Browser Exam ${suffix}`
+  const assignedExams = JSON.parse((await apiAs(studentToken, '/student/exams')).text)
+  const noDurationAssignment = assignedExams.find(item => item.id === noDurationExam.id)
+  assert.ok(noDurationAssignment, 'student is assigned the no-duration exam')
+  await page.getByRole('button', { name: 'My exams' }).click()
+  const noDurationStartPromise = page.waitForResponse(response => response.url().includes(`/exams/${noDurationExam.id}/start`) && response.request().method() === 'POST')
+  await page.locator('.exam-row').filter({ hasText: noDurationTitle }).getByRole('button', { name: 'Start exam' }).click()
+  const noDurationStart = await noDurationStartPromise
+  assert.equal(noDurationStart.status(), 200, 'student can start exam without individual duration')
+  const noDurationAttempt = await noDurationStart.json()
+  assert.ok(Math.abs(Date.parse(noDurationAttempt.deadlineUtc) - Date.parse(noDurationAssignment.endsUtc)) < 2000, 'scheduled exam end is the deadline when duration is optional')
+  assert.equal((await apiAs(studentToken, `/attempts/${noDurationAttempt.id}/submit`, 'POST')).status, 200, 'no-duration attempt can be submitted normally')
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(examinerEmail, password)
+
+  const shortTitle = `Closing Browser Exam ${suffix}`
   await createExam(shortTitle, 1, student.id, examinerToken)
   const shortExam = JSON.parse((await apiAs(examinerToken, '/exams')).text).find(item => item.title === shortTitle)
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
