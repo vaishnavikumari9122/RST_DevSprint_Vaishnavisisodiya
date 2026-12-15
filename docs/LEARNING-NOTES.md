@@ -198,3 +198,28 @@ The API was exercised using HTTP requests against the running WSL service. These
 
 The C# solution was formatted with `dotnet format whitespace`. It only adjusts indentation and spacing, which makes controller and service methods easier to walk through during a viva. The solution rebuilt with zero warnings and zero errors afterward.
 
+
+## Final submission review — 15 Dec 2026
+
+### Recent implementation notes
+
+- `CoreController.IsQuestionValid` applies the same MCQ checks when a question is created or edited. This keeps prompt length, four options, correct-letter range, difficulty and marks consistent.
+- `Program.cs` checks the account status and current Identity roles whenever a JWT is used. If an administrator deactivates a user or changes the role, the old token no longer grants the old access.
+- `StudentExams` automatically opens the student's unfinished attempt after sign-in or refresh, then reloads the answer choices from the API. The countdown still uses the server's stored deadline.
+- The management UI now supports editing users, subjects and questions; administrator subject deletion; exam drafts/publication and visible success/error feedback.
+- `ExpiryWorker` processes the oldest expired attempts first. A browser closing does not stop the API worker.
+- `frontend/scripts/e2e-audit.mjs` drives the app in a real Chromium browser. It also checks browser console errors and failed requests.
+
+### Browser verification
+
+The current browser run uses the three local demo roles. It covers user, question and subject edits; examiner scope; draft exam assignment/publication; student role denial; answer persistence through reload; server-safe question data; result visibility; browser-close expiry finalization; late answer rejection and duplicate submit prevention. Exact pass/fail details are in `docs/REQUIREMENT-AUDIT.md` and the final completion report.
+
+### Viva questions
+
+**Q. How is a changed or deactivated user's token stopped?** The API checks the JWT signature, then looks up the user's active status and current roles on each request. If the token's role claims no longer match, authorization fails.
+
+**Q. Can a student inspect an MCQ's correct answer from the browser network panel?** The student endpoints build a safe response containing only the prompt, four options and marks. The answer key is sent only to authorized question managers and used by server-side evaluation.
+
+**Q. What restores the student attempt after refresh?** The student exam list contains the open attempt ID. The React page requests that attempt from the API and rebuilds the question/answer state from its database records.
+
+**Q. What does automatic submission depend on?** The ASP.NET background worker runs while the API service is up, finds attempts whose UTC deadline has passed and calls the same finalizer used by manual submission. A closed browser is not required to submit.

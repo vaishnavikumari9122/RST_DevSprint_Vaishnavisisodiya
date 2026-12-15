@@ -40,13 +40,13 @@ Start the frontend with `cd frontend && npm install && npm run dev`. The backend
 
 ## Screenshots
 
-![ExamSphere sign-in](docs/screenshots/login.png)
-
-This screenshot was captured from the running local frontend.
+| Administrator dashboard | Examiner exam workflow | Student live attempt |
+|---|---|---|
+| ![Administrator dashboard](docs/screenshots/dashboard-admin.png) | ![Examiner exam workflow](docs/screenshots/examiner-exams.png) | ![Student live attempt](docs/screenshots/student-attempt.png) |
 
 ## Future improvements
 
-Add stronger admin UI for editing/deactivating users, pagination, audit history retention, automated browser tests and production-grade secret management.
+Add pagination, audit history retention, and production deployment secret management.
 
 ## Competition compliance
 

@@ -5,15 +5,16 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 | Method | Route | Access | Purpose |
 |---|---|---|---|
 | POST | `/api/auth/login` | Public | Login and issue JWT |
-| GET, POST | `/api/users` | Administrator | List/create users |
+| GET | `/api/users` | Administrator or Examiner (examiner sees student accounts) | List users |
+| POST | `/api/users` | Administrator | Create a user |
 | PUT | `/api/users/{id}` | Administrator | Update email, role, active status |
 | PUT | `/api/users/{id}/deactivate` | Administrator | Deactivate account |
 | GET | `/api/subjects` | Signed in | List subjects |
 | POST | `/api/subjects` | Administrator or Examiner | Create subject |
 | PUT | `/api/subjects/{id}` | Administrator or Examiner | Update subject |
 | DELETE | `/api/subjects/{id}` | Administrator | Delete subject |
-| GET, POST, PUT, DELETE | `/api/questions` | Administrator or Examiner | Manage four-option MCQs |
-| POST, GET | `/api/exams` | Administrator or Examiner | Create and list exams |
+| GET, POST, PUT, DELETE | `/api/questions` | Administrator or Examiner | Manage four-option MCQs; answer key is manager-only |
+| POST, GET | `/api/exams` | Administrator or Examiner (examiner sees own exams) | Create and list exams |
 | PUT | `/api/exams/{id}/publish` | Exam owner or Administrator | Publish exam |
 | PUT | `/api/exams/{id}/results/publish` | Exam owner or Administrator | Publish results to students |
 | GET | `/api/student/exams` | Student | Assigned exams and attempts |
@@ -33,3 +34,5 @@ Example login request:
 ```
 
 Error responses use standard HTTP status codes. Invalid credentials return 401, role violations return 403, malformed/invalid input returns 400, missing resources return 404, and late/finalized answer updates return 409.
+
+JWTs expire after eight hours. Each authenticated API request also checks that the account remains active and that its current database roles match the roles in the token. Deactivation or a role change therefore takes effect for the user's next request.
