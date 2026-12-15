@@ -178,6 +178,7 @@ The API was exercised using HTTP requests against the running WSL service. These
 11. Admin and examiner dashboard values came from PostgreSQL. Examiner data was limited to their own exams.
 12. Swagger returned 200. The Postman collection parses as valid JSON and contains 17 requests.
 13. Backend build succeeded with zero warnings/errors. React production build succeeded.
+14. Student exam cards include the examiner's instructions. The live attempt question chips jump to a question and show answered/open state.
 
 ### Viva
 
