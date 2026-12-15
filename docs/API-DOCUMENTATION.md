@@ -21,8 +21,10 @@ Swagger is available at `/swagger`. Except for login, endpoints require `Authori
 | POST | `/api/exams/{id}/start` | Assigned Student | Start/restore within schedule; returns persisted `deadlineUtc` and authoritative `serverUtc` |
 | GET | `/api/attempts/{id}` | Attempt owner | Restore saved answers, safe question data and a fresh `serverUtc` clock anchor |
 | PUT | `/api/attempts/{id}/answers/{questionId}` | Attempt owner | Save one MCQ choice |
-| POST | `/api/attempts/{id}/submit` | Attempt owner | Finalize and evaluate |
-| GET | `/api/results` | Signed in | Own, managed, or all results by role |
+| POST | `/api/attempts/{id}/submit` | Student who owns attempt | Finalize internally; returns only confirmation, status and submission timestamp |
+| GET | `/api/results` | Signed in | Published results for the student; owned results for Examiner; all results for Administrator |
+
+Student submission responses intentionally omit marks, percentage, pass/fail status and answer keys. Exam evaluation is stored server-side. Student score details are returned by `/api/results` only when the exam's `ResultsPublished` flag is true.
 | POST | `/api/attempts/{id}/activity` | Active attempt owner | Record browser event |
 | GET | `/api/activity` | Administrator or Examiner | Review logs |
 | GET | `/api/activity/summary` | Administrator or Examiner | Count recorded events by student, exam and attempt; examiner scope is limited to owned exams |

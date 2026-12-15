@@ -9,6 +9,8 @@ const suffix = Date.now().toString(36)
 const studentEmail = 'student@examsphere.local'
 const examinerEmail = 'examiner@examsphere.local'
 const failures = []
+let expected503ConsoleErrors = 0
+let holdNextDialog = false
 
 // The project workspace uses locally extracted browser libraries when the Linux account has no sudo access.
 const localBrowserLibs = '/tmp/examsphere-e2e-libs/root/usr/lib/x86_64-linux-gnu'
@@ -17,9 +19,13 @@ if (existsSync(localBrowserLibs)) process.env.LD_LIBRARY_PATH = [localBrowserLib
 const browser = await chromium.launch({ headless: true })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Asia/Kolkata' })
 const page = await context.newPage()
-page.on('console', message => { if (message.type() === 'error') failures.push(`console: ${message.text()}`) })
+page.on('console', message => {
+  if (message.type() !== 'error') return
+  if (expected503ConsoleErrors > 0 && /503 \(Service Unavailable\)/.test(message.text())) expected503ConsoleErrors--
+  else failures.push(`console: ${message.text()}`)
+})
 page.on('requestfailed', request => failures.push(`request failed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`))
-page.on('dialog', dialog => dialog.accept())
+page.on('dialog', dialog => { if (!holdNextDialog) void dialog.accept() })
 
 async function login(email, secret) {
   await page.goto(baseUrl)
@@ -165,7 +171,8 @@ try {
   for (let i = 0; i < 2; i++) assert.equal((await apiAs(studentToken, `/attempts/${attempt.id}/activity`, 'POST', 'Paste')).status, 200)
   await page.reload()
   await page.getByText('LIVE ATTEMPT').waitFor()
-  await page.getByRole('button', { name: /Q1.*Answered/ }).waitFor()
+  await page.locator('.option.chosen').waitFor()
+  assert.equal(await page.locator('.option.chosen').innerText(), await page.locator('.option').first().innerText(), 'saved answer is restored after refresh')
   await page.addInitScript(() => {
     const realNow = Date.now.bind(Date)
     window.__examRealNow = realNow
@@ -193,12 +200,23 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'student attempt fits a mobile viewport without horizontal overflow')
   await page.setViewportSize({ width: 1440, height: 1000 })
   console.log('PASS: student exam, safe question payload and saved answer restored after browser refresh')
+  const submitResponsePromise = page.waitForResponse(response => response.url().endsWith(`/attempts/${attempt.id}/submit`) && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Submit examination' }).click()
+  const submitResponse = await submitResponsePromise
+  assert.equal(submitResponse.status(), 200)
+  const submission = await submitResponse.json()
+  assert.deepEqual(Object.keys(submission).sort(), ['status', 'submitted', 'submittedUtc'], 'student receives confirmation only, without unpublished score or answer data')
+  assert.equal(submission.status, 'Submitted')
+  assert.equal(submission.submitted, true)
+  assert.ok(submission.submittedUtc)
   await page.getByRole('button', { name: 'My results' }).click()
   await page.getByText('No published results available.').waitFor()
 
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(examinerEmail, password)
+  const examinerResults = JSON.parse((await apiAs(examinerToken, '/results')).text)
+  const evaluatedResult = examinerResults.find(result => result.examId === exam.id && result.studentId === student.id)
+  assert.ok(evaluatedResult && 'marks' in evaluatedResult && 'passed' in evaluatedResult, 'evaluation remains stored and available to the owning examiner before student publication')
   const activityLogs = JSON.parse((await apiAs(examinerToken, '/activity')).text)
   assert.ok(activityLogs.some(item => item.examId === exam.id && item.eventType === 'Copy' && item.studentEmail === studentEmail), 'examiner can review recorded student browser activity')
   const activitySummaries = JSON.parse((await apiAs(examinerToken, '/activity/summary')).text)
@@ -261,6 +279,8 @@ try {
   await login(studentEmail, password)
   await page.getByRole('button', { name: 'My results' }).click()
   await page.locator('.tr').filter({ hasText: `Exam #${exam.id}` }).waitFor()
+  const visibleStudentResult = JSON.parse((await apiAs(studentToken, '/results')).text).find(result => result.examId === exam.id)
+  assert.ok(visibleStudentResult && 'marks' in visibleStudentResult && 'percentage' in visibleStudentResult && 'passed' in visibleStudentResult, 'score details are released only after examiner publication')
   await page.locator('.tr').filter({ hasText: `Exam #${exam.id}` }).getByText(/\d+\/\d+ · \d+\.?\d*%/).waitFor()
   console.log('PASS: manual submission and result hidden until examiner publication')
 
@@ -275,6 +295,28 @@ try {
   const noDurationAttempt = await noDurationStart.json()
   assert.ok(noDurationAttempt.serverUtc, 'restore/start payload contains a server-time anchor')
   assert.ok(Math.abs(Date.parse(noDurationAttempt.deadlineUtc) - Date.parse(noDurationAssignment.endsUtc)) < 2000, 'late student gets only the remaining fixed exam window when duration is optional')
+  await page.getByText('LIVE ATTEMPT').waitFor()
+  let interruptOneAnswer = true
+  expected503ConsoleErrors = 1
+  await page.route('**/api/attempts/*/answers/*', route => interruptOneAnswer
+    ? (interruptOneAnswer = false, route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"temporary connection interruption"}' }))
+    : route.continue())
+  holdNextDialog = true
+  const failedSaveDialogPromise = page.waitForEvent('dialog')
+  const failedSaveClick = page.locator('.option').first().click()
+  const failedSaveDialog = await failedSaveDialogPromise
+  assert.match(failedSaveDialog.message(), /Answer save nahi hua/)
+  await failedSaveDialog.accept()
+  holdNextDialog = false
+  await failedSaveClick
+  await page.unroute('**/api/attempts/*/answers/*')
+  const retryAnswerPromise = page.waitForResponse(response => response.url().includes(`/attempts/${noDurationAttempt.id}/answers/`) && response.request().method() === 'PUT')
+  await page.locator('.option').nth(1).click()
+  assert.equal((await retryAnswerPromise).status(), 200, 'answer can be saved after network recovery and a manual retry')
+  assert.equal(expected503ConsoleErrors, 0, 'the single simulated 503 was observed and handled')
+  await page.reload()
+  await page.getByText('LIVE ATTEMPT').waitFor()
+  assert.equal(await page.locator('.option.chosen').innerText(), await page.locator('.option').nth(1).innerText(), 'successfully retried answer restores after refresh')
   assert.equal((await apiAs(studentToken, `/attempts/${noDurationAttempt.id}/submit`, 'POST')).status, 200, 'no-duration attempt can be submitted normally')
   await page.evaluate(() => document.querySelector('.icon-btn')?.click())
   await login(examinerEmail, password)
@@ -300,7 +342,7 @@ try {
   assert.equal(duplicateSubmit.status, 409, 'server prevents duplicate submission')
 
   assert.deepEqual(failures, [], `browser console/network failures: ${failures.join(' | ')}`)
-  console.log('PASS: role screens, user/question/subject edits, exam publish/assignment, safe question payload, auto refresh recovery, submission/result visibility, browser-close auto-finalization, late answer and duplicate submit; no browser console or failed-request errors.')
+  console.log('PASS: role screens, access controls, MCQ edits, unpublished result privacy, temporary network interruption/retry/refresh recovery, browser-close auto-finalization, late answer and duplicate submit; no browser console or failed-request errors.')
 } finally {
   await browser.close().catch(() => {})
 }

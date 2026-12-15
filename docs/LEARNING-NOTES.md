@@ -53,6 +53,12 @@ A. A student can change their device clock or close the browser. The API and bac
 **Q. How do we avoid duplicate results?**
 A. Application logic checks whether an attempt is finalized, and a unique database index allows only one result per attempt.
 
+**Q. What does a student receive immediately after submission?**
+A. Only a submission confirmation, status and UTC timestamp. The finalizer stores the score in PostgreSQL; the student result endpoint does not return it until an examiner or administrator publishes results. Examiners see results for their exams, and administrators can see all results.
+
+**Q. What happens if an answer request fails during a brief network interruption?**
+A. The UI reports that the choice was not saved. After the connection returns, the student can select the answer again; a successful save is stored in PostgreSQL and comes back after refresh. The current UI does not queue and replay an unsaved choice automatically.
+
 ## Milestone 2 — JWT access control and examination APIs
 
 ### Files changed

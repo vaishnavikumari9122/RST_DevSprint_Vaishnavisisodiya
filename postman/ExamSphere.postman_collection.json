@@ -1097,13 +1097,14 @@
                                                     }
                                                 ]
                                  },
-                     "name":  "Manual submission evaluates result",
+                     "name":  "Manual submission confirms without exposing result",
                      "event":  [
                                    {
                                        "script":  {
                                                       "exec":  [
                                                                    "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
-                                                                   "pm.test(\"correct option is scored\", () =\u003e pm.expect(pm.response.json().marks).to.eql(2));"
+                                                                   "const body = pm.response.json();",
+                                                                   "pm.test(\"submission response contains no unpublished result data\", () =\u003e { pm.expect(Object.keys(body).sort()).to.eql([\"status\", \"submitted\", \"submittedUtc\"]); pm.expect(body.submitted).to.eql(true); pm.expect(body.status).to.eql(\"Submitted\"); pm.expect(Number.isNaN(Date.parse(body.submittedUtc))).to.eql(false); });"
                                                                ],
                                                       "type":  "text/javascript"
                                                   },
@@ -1302,7 +1303,9 @@
                                                       "exec":  [
                                                                    "pm.test(\"HTTP 200\", () =\u003e pm.response.to.have.status(200));",
                                                                    "pm.test(\"only the signed-in student is returned\", () =\u003e pm.expect(pm.response.json().every(r =\u003e r.studentId === pm.collectionVariables.get(\"studentId\"))).to.eql(true));",
-                                                                   "pm.test(\"published result is visible\", () =\u003e pm.expect(pm.response.json().some(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")))).to.eql(true));"
+                                                                   "const result = pm.response.json().find(r =\u003e r.examId === Number(pm.collectionVariables.get(\"examId\")));",
+                                                                   "pm.test(\"published result is visible\", () =\u003e pm.expect(result).to.exist);",
+                                                                   "pm.test(\"authorized published result includes score details\", () =\u003e pm.expect(result).to.include.keys(\"marks\", \"totalMarks\", \"percentage\", \"passed\"));"
                                                                ],
                                                       "type":  "text/javascript"
                                                   },
